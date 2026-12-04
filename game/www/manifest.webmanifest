@@ -1,0 +1,16 @@
+{
+  "name": "۱۲ شب",
+  "short_name": "۱۲ شب",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "phone.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14112e",
+  "theme_color": "#14112e",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
