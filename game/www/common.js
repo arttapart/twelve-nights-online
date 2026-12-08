@@ -496,3 +496,6 @@ function sfxRun(G, only) {
   if (sfxSeen == null) { sfxSeen = L.length ? L[L.length - 1].n : 0; return; }   // no replay after a reload
   for (const e of L) if (e.n > sfxSeen) { sfxSeen = e.n; if (!only || only.includes(e.k)) SFX.play(e.k); }
 }
+
+// re-fit card texts once the web fonts have loaded (the first fit used fallback font metrics)
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { try { fitCards(document.body); } catch (e) {} });
