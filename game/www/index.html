@@ -12,18 +12,18 @@ body{background:#0b0a16 url(art/entry/entry_bg.webp) center/cover no-repeat;colo
 #bgv.on{opacity:1}
 .mist{position:fixed;top:-10%;left:-10%;width:120%;height:120%;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(8,7,20,.55) 80%,rgba(8,7,20,.85) 100%)}
 main{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 16px;text-align:center}
-h1{font-family:Lalezar,Vazirmatn;font-weight:400;color:#f3cf72;font-size:clamp(64px,11vh,120px);line-height:1;margin:0 0 4px;text-shadow:0 0 28px rgba(243,207,114,.45),0 4px 10px #000}
-p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 2px 6px #000}
+h1{font-family:Lalezar,Vazirmatn;font-weight:400;color:#f3cf72;font-size:100px;font-size:clamp(64px,11vh,120px);line-height:1;margin:0 0 4px;text-shadow:0 0 28px rgba(243,207,114,.45),0 4px 10px #000}
+p.s{color:#cfc6e6;margin:0 0 4vh;font-size:22px;font-size:clamp(16px,2.4vh,24px);text-shadow:0 2px 6px #000}
 .btns{display:flex;flex-direction:column;align-items:center;width:100%}
-.pl{position:relative;display:block;width:min(560px,92vw);aspect-ratio:900/330;margin:1.2vh 0;border:0;padding:0;background:center/100% 100% no-repeat;cursor:pointer;font:inherit;color:inherit;transition:transform .18s,filter .18s;filter:drop-shadow(0 8px 14px rgba(0,0,0,.7))}
+.pl{position:relative;display:block;width:560px;max-width:92vw;height:205px;width:min(560px,92vw);aspect-ratio:900/330;margin:1.2vh 0;border:0;padding:0;background:center/100% 100% no-repeat;cursor:pointer;font:inherit;color:inherit;transition:transform .18s,filter .18s;filter:drop-shadow(0 8px 14px rgba(0,0,0,.7))}
 .pl:hover,.pl:focus{transform:scale(1.04);outline:none;filter:drop-shadow(0 0 18px rgba(190,140,255,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.7))}
 .pl.j:hover,.pl.j:focus{filter:drop-shadow(0 0 18px rgba(80,230,210,.5)) drop-shadow(0 8px 14px rgba(0,0,0,.7))}
 .pl.c{background-image:url(art/entry/b_create.webp)}
 .pl.j{background-image:url(art/entry/b_join.webp)}
-.pl b{position:absolute;top:0;bottom:0;left:30%;right:8%;display:flex;align-items:center;justify-content:center;font-family:Lalezar,Vazirmatn;font-weight:400;font-size:clamp(28px,6.2vw,46px);color:#f6e2a8;text-shadow:0 0 12px rgba(0,0,0,.95),0 2px 3px #000}
+.pl b{position:absolute;top:0;bottom:0;left:30%;right:8%;display:flex;align-items:center;justify-content:center;font-family:Lalezar,Vazirmatn;font-weight:400;font-size:40px;font-size:clamp(28px,6.2vw,46px);color:#f6e2a8;text-shadow:0 0 12px rgba(0,0,0,.95),0 2px 3px #000}
 #join{display:none;flex-direction:column;align-items:center;margin-top:1vh}
 #join.on{display:flex}
-#code{width:min(360px,80vw);font-family:Lalezar,Vazirmatn;font-size:48px;letter-spacing:12px;text-align:center;direction:ltr;color:#f6e2a8;background:rgba(10,9,20,.85);border:2px solid #9a7b3c;border-radius:12px;padding:6px 10px;outline:none;box-shadow:inset 0 3px 10px #000}
+#code{width:360px;max-width:80vw;width:min(360px,80vw);font-family:Lalezar,Vazirmatn;font-size:48px;letter-spacing:12px;text-align:center;direction:ltr;color:#f6e2a8;background:rgba(10,9,20,.85);border:2px solid #9a7b3c;border-radius:12px;padding:6px 10px;outline:none;box-shadow:inset 0 3px 10px #000}
 #code:focus{border-color:#f3cf72}
 #go{margin-top:10px;font-family:Lalezar,Vazirmatn;font-size:28px;color:#14112e;background:linear-gradient(#f6dc8e,#c99a3a);border:2px solid #6b4f1c;border-radius:10px;padding:4px 36px;cursor:pointer}
 #go:disabled{opacity:.6}
@@ -33,6 +33,7 @@ p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 
 #scan .t{margin-top:8px;color:#cfc6e6;font-size:17px;text-shadow:0 2px 4px #000}
 .ph .pc{display:none}body:not(.ph) .pp{display:none}
 #msg,#smsg{min-height:30px;margin-top:8px;color:#ffb3a8;font-size:18px;text-shadow:0 2px 4px #000}
+@supports (aspect-ratio:1/1){.pl{height:auto}}
 </style></head>
 <body>
 <video id="bgv" muted loop playsinline autoplay preload="auto" poster="art/entry/entry_bg.webp"><source src="art/entry/entry_bg.webm" type="video/webm"><source src="art/entry/entry_bg.mp4" type="video/mp4"></video>

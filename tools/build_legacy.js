@@ -24,7 +24,12 @@ module.exports = function buildLegacy(SITE) {
   if (C.RELAY && !/^(wss?:|https?:|\/)/.test(C.RELAY)) C.RELAY = '../' + C.RELAY;
   fs.writeFileSync(cf, 'window.TN_CONFIG = ' + JSON.stringify(C) + ';\n');
   const rd = m => fs.readFileSync(require.resolve(m), 'utf8');
-  fs.writeFileSync(path.join(OLD, 'polyfill.js'), rd('core-js-bundle/minified.js') + '\n' + rd('regenerator-runtime/runtime.js'));
+  // crypto fallback (elliptic bundled to a browser script) after asmcrypto
+  const ecb = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, 'oldcrypto.js')], bundle: true, write: false, format: 'iife', platform: 'browser', minify: true, define: { global: 'window' } }).outputFiles[0].text;
+  const ec5 = babel.transformSync(ecb, opts).code;
+  fs.writeFileSync(path.join(OLD, 'polyfill.js'), [rd('core-js-bundle/minified.js'), rd('regenerator-runtime/runtime.js'), rd('asmcrypto.js/asmcrypto.all.es5.min.js'), ec5].join('\n;\n'));
+  // script errors that the game only logs are shown in the red box too
+  fs.appendFileSync(path.join(OLD, 'legacy.js'), '\n;(function(){var e=console.error;console.error=function(){try{var d=document.getElementById("tn-err")||document.createElement("pre");if(!d.id){d.id="tn-err";d.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;margin:0;padding:10px;background:#300;color:#fdd;font:14px monospace;white-space:pre-wrap;direction:ltr;text-align:left";document.body.appendChild(d)}d.textContent+="console: "+[].map.call(arguments,function(a){return a&&a.message||String(a)}).join(" ")+"\\n"}catch(x){}return e.apply(console,arguments)}})();\n');
   console.log('old-browser copy:', OLD);
 };
 // first script of every page: an old browser (no async arrow functions) goes to the old/ copy of the same page
