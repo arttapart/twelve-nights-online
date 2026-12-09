@@ -30,3 +30,8 @@ cd game && node test/e2e_online.js                        # بازی کامل: �
 node test/reconnect.js                                    # قطع همهٔ اتصال‌ها و وصل شدن دوباره
 node test/bot.js 40                                       # ۴۰ بازی تصادفی با موتور
 ```
+
+## استقرار در لیارا
+
+برنامهٔ لیارا `gametable` به همین مخزن وصل است و «استقرار خودکار» روی شاخهٔ `claude/project-thread-e0r4sx` روشن است: هر push به این شاخه خودکار مستقر می‌شود. لیارا `npm install` و `npm start` را اجرا می‌کند؛ `npm start` اول سایت را می‌سازد و بعد سرور را روی پورت 3000 بالا می‌آورد.
+آدرس: https://gametable.liara.run/12nights/
