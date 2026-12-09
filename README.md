@@ -25,7 +25,7 @@
 ## ساخت و تست
 
 ```
-npm install && npm start                                  # ساخت سایت و اجرای سرور روی پورت 3000 (همان کاری که لیارا می‌کند)
+npm install && npm run local                              # ساخت سایت و اجرای سرور روی پورت 3000
 cd game && node test/e2e_online.js                        # بازی کامل: مانیتور + ۳ گوشی + صفحهٔ مشترک دوم
 node test/reconnect.js                                    # قطع همهٔ اتصال‌ها و وصل شدن دوباره
 node test/bot.js 40                                       # ۴۰ بازی تصادفی با موتور
