@@ -28,12 +28,12 @@ const NET = (() => {
   let client = null;
   function sb() {
     if (client) return client;
-    if (C.DEV_RELAY) client = window.FakeSB.createClient(C.DEV_RELAY);
+    if (C.RELAY) client = window.RelayClient.createClient(C.RELAY);
     else if (C.SUPABASE_URL && window.supabase) client = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { realtime: { params: { eventsPerSecond: 40 } } });
     else throw new Error('no-config');
     return client;
   }
-  const ready = () => !!(C.DEV_RELAY || C.SUPABASE_URL);
+  const ready = () => !!(C.RELAY || C.SUPABASE_URL);
   const qs = k => new URLSearchParams(location.search).get(k);
   const newCode = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   const phoneUrl = code => new URL('phone.html?r=' + code, location.href).href;
@@ -72,7 +72,8 @@ const NET = (() => {
     main.on('presence', { event: 'leave' }, ({ key }) => { for (const cid in conns) if (conns[cid].pk === key) drop(cid); });
     main.subscribe(async st => {
       if (st === 'SUBSCRIBED') { await main.track({ role: 'host', pub: kp.pub, v: 1 }); onUp(true); }
-      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') onUp(false);
+      // the host's own connection dropped: forget every phone link; each phone makes a new one when it is back
+      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { onUp(false); for (const cid in conns) drop(cid); }
     });
     return { room, code };
   }
@@ -112,7 +113,12 @@ const NET = (() => {
       if (!h) { if (hostPub) { hostPub = null; live = false; setUp(false); } return; }
       if (h.pub !== hostPub) handshake(h.pub);
     });
-    main.subscribe(st => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') setUp(false); });
+    let lost = false;
+    main.subscribe(st => {
+      if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { lost = true; live = false; setUp(false); }
+      // back online: build a fresh encrypted link to the host (the old one may be gone on the host's side)
+      else if (st === 'SUBSCRIBED' && lost) { lost = false; if (hostPub) handshake(hostPub); }
+    });
     addEventListener('pagehide', () => { if (live) push({ t: 'bye' }); });
     setInterval(() => { if (live) push({ t: 'ping' }); }, 20000);
     return api;

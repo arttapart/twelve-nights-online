@@ -13,5 +13,5 @@ jobs:
       - run: node tools/build.js && cd game && npm install && node test/bot.js 20
       - name: online end-to-end
         run: |
-          DEV_RELAY=ws://127.0.0.1:8099/relay node tools/build_site.js
+          node tools/build_site.js && npm install
           cd game && npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium && node test/e2e_online.js

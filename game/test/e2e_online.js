@@ -1,14 +1,14 @@
-// Online end-to-end test: dev relay (stand-in for Supabase Realtime) + the built site. The monitor page hosts the game;
+// Online end-to-end test: the real game-table server (server/index.js: site + relay). The monitor page hosts the game;
 // N phones (and one remote viewer screen) join through the real join screens and the encrypted channels.
 // The random bot then plays a whole game inside the monitor page; every state reaches the phones over the relay.
-// Build first: DEV_RELAY=ws://127.0.0.1:8099/relay node ../tools/build_site.js
+// Build first: node ../tools/build_site.js
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const OUT = process.env.OUT || '/tmp/e2e_online', N = +(process.env.N || 3), SEED = +(process.env.SEED || 7), PORT = 8099;
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  await require('../dev/relay.js').start(PORT, path.resolve(__dirname, '../../dist/site'));
-  const base = 'http://127.0.0.1:' + PORT, b = await chromium.launch(), errs = [];
+  await require('../../server/index.js').start(PORT);
+  const base = 'http://127.0.0.1:' + PORT + '/12nights', b = await chromium.launch(), errs = [];
   const watch = (p, n) => { p.on('pageerror', e => errs.push(n + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(n + ' console: ' + m.text()); }); };
   const mon = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); watch(mon, 'mon');
   await mon.goto(base + '/monitor.html'); await mon.waitForFunction(() => window.__ROOM);
