@@ -7023,6 +7023,222 @@
    "cards/W.webp": [
     660,
     1018
+   ],
+   "wizards/S1.webp": [
+    900,
+    1337
+   ],
+   "wizards/S2.webp": [
+    900,
+    1337
+   ],
+   "wizards/S3.webp": [
+    900,
+    1337
+   ],
+   "wizards/S4.webp": [
+    900,
+    1337
+   ],
+   "wizards/S5.webp": [
+    900,
+    1337
+   ],
+   "wizards/S6.webp": [
+    900,
+    1337
+   ],
+   "wizards/S7.webp": [
+    900,
+    1337
+   ],
+   "wizards/S8.webp": [
+    900,
+    1337
+   ],
+   "wizards/S9.webp": [
+    900,
+    1337
+   ],
+   "wizards/S10.webp": [
+    900,
+    1337
+   ],
+   "wizards/S11.webp": [
+    900,
+    1337
+   ],
+   "wizards/S12.webp": [
+    900,
+    1337
+   ],
+   "wizards/S13.webp": [
+    900,
+    1337
+   ],
+   "wizards/S14.webp": [
+    900,
+    1337
+   ],
+   "wizards/S15.webp": [
+    900,
+    1337
+   ],
+   "wizards/S16.webp": [
+    900,
+    1337
+   ],
+   "wizards/S17.webp": [
+    900,
+    1337
+   ],
+   "wizards/S18.webp": [
+    900,
+    1337
+   ],
+   "wizards/L1.webp": [
+    900,
+    1337
+   ],
+   "wizards/L2.webp": [
+    900,
+    1337
+   ],
+   "wizards/L3.webp": [
+    900,
+    1337
+   ],
+   "wizards/L4.webp": [
+    900,
+    1337
+   ],
+   "wizards/L5.webp": [
+    900,
+    1337
+   ],
+   "wizards/L6.webp": [
+    900,
+    1337
+   ],
+   "wizards/L7.webp": [
+    900,
+    1337
+   ],
+   "wizards/L8.webp": [
+    900,
+    1337
+   ],
+   "wizards/L9.webp": [
+    900,
+    1337
+   ],
+   "wizards/L10.webp": [
+    900,
+    1337
+   ],
+   "wizards/L11.webp": [
+    900,
+    1337
+   ],
+   "wizards/L12.webp": [
+    900,
+    1337
+   ],
+   "wizards/L13.webp": [
+    900,
+    1337
+   ],
+   "wizards/L14.webp": [
+    900,
+    1337
+   ],
+   "wizards/L15.webp": [
+    900,
+    1337
+   ],
+   "wizards/L16.webp": [
+    900,
+    1337
+   ],
+   "wizards/L17.webp": [
+    900,
+    1337
+   ],
+   "wizards/L18.webp": [
+    900,
+    1337
+   ],
+   "wizards/B1.webp": [
+    900,
+    1337
+   ],
+   "wizards/B2.webp": [
+    900,
+    1337
+   ],
+   "wizards/B3.webp": [
+    900,
+    1337
+   ],
+   "wizards/B4.webp": [
+    900,
+    1337
+   ],
+   "wizards/B5.webp": [
+    900,
+    1337
+   ],
+   "wizards/B6.webp": [
+    900,
+    1337
+   ],
+   "wizards/B7.webp": [
+    900,
+    1337
+   ],
+   "wizards/B8.webp": [
+    900,
+    1337
+   ],
+   "wizards/B9.webp": [
+    900,
+    1337
+   ],
+   "wizards/B10.webp": [
+    900,
+    1337
+   ],
+   "wizards/B11.webp": [
+    900,
+    1337
+   ],
+   "wizards/B12.webp": [
+    900,
+    1337
+   ],
+   "wizards/B13.webp": [
+    900,
+    1337
+   ],
+   "wizards/B14.webp": [
+    900,
+    1337
+   ],
+   "wizards/B15.webp": [
+    900,
+    1337
+   ],
+   "wizards/B16.webp": [
+    900,
+    1337
+   ],
+   "wizards/B17.webp": [
+    900,
+    1337
+   ],
+   "wizards/B18.webp": [
+    900,
+    1337
    ]
   },
   "cards": {
@@ -7222,6 +7438,62 @@
     "icons/line_rm.png",
     "icons/line_wound.png"
    ]
+  },
+  "wcards": {
+   "S1": "wizards/S1.webp",
+   "S2": "wizards/S2.webp",
+   "S3": "wizards/S3.webp",
+   "S4": "wizards/S4.webp",
+   "S5": "wizards/S5.webp",
+   "S6": "wizards/S6.webp",
+   "S7": "wizards/S7.webp",
+   "S8": "wizards/S8.webp",
+   "S9": "wizards/S9.webp",
+   "S10": "wizards/S10.webp",
+   "S11": "wizards/S11.webp",
+   "S12": "wizards/S12.webp",
+   "S13": "wizards/S13.webp",
+   "S14": "wizards/S14.webp",
+   "S15": "wizards/S15.webp",
+   "S16": "wizards/S16.webp",
+   "S17": "wizards/S17.webp",
+   "S18": "wizards/S18.webp",
+   "L1": "wizards/L1.webp",
+   "L2": "wizards/L2.webp",
+   "L3": "wizards/L3.webp",
+   "L4": "wizards/L4.webp",
+   "L5": "wizards/L5.webp",
+   "L6": "wizards/L6.webp",
+   "L7": "wizards/L7.webp",
+   "L8": "wizards/L8.webp",
+   "L9": "wizards/L9.webp",
+   "L10": "wizards/L10.webp",
+   "L11": "wizards/L11.webp",
+   "L12": "wizards/L12.webp",
+   "L13": "wizards/L13.webp",
+   "L14": "wizards/L14.webp",
+   "L15": "wizards/L15.webp",
+   "L16": "wizards/L16.webp",
+   "L17": "wizards/L17.webp",
+   "L18": "wizards/L18.webp",
+   "B1": "wizards/B1.webp",
+   "B2": "wizards/B2.webp",
+   "B3": "wizards/B3.webp",
+   "B4": "wizards/B4.webp",
+   "B5": "wizards/B5.webp",
+   "B6": "wizards/B6.webp",
+   "B7": "wizards/B7.webp",
+   "B8": "wizards/B8.webp",
+   "B9": "wizards/B9.webp",
+   "B10": "wizards/B10.webp",
+   "B11": "wizards/B11.webp",
+   "B12": "wizards/B12.webp",
+   "B13": "wizards/B13.webp",
+   "B14": "wizards/B14.webp",
+   "B15": "wizards/B15.webp",
+   "B16": "wizards/B16.webp",
+   "B17": "wizards/B17.webp",
+   "B18": "wizards/B18.webp"
   }
  },
  "texts": {},
