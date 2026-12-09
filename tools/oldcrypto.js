@@ -15,7 +15,7 @@
     encrypt: function (alg, key, data) { return new Promise(function (ok) { ok(buf(asm.AES_GCM.encrypt(u8(data), key.raw, u8(alg.iv)))); }); },
     decrypt: function (alg, key, data) { return new Promise(function (ok) { ok(buf(asm.AES_GCM.decrypt(u8(data), key.raw, u8(alg.iv)))); }); }
   };
-  function use() { try { Object.defineProperty(window.crypto, 'subtle', { value: subtle, configurable: true }); } catch (e) {} if (window.crypto.subtle !== subtle) window.crypto = { getRandomValues: crypto.getRandomValues.bind(crypto), subtle: subtle }; }
+  function use() { window.TN_SUBTLE = subtle; try { Object.defineProperty(window.crypto, 'subtle', { value: subtle, configurable: true }); } catch (e) {} if (window.crypto.subtle !== subtle) window.crypto = { getRandomValues: crypto.getRandomValues.bind(crypto), subtle: subtle }; }
   // the old copy always uses this JS version (old native Web Crypto has no ECDH or only parts of it)
   use();
 })();

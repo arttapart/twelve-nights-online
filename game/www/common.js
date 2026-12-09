@@ -569,4 +569,5 @@ function sfxRun(G, only) {
 }
 
 // re-fit card texts once the web fonts have loaded (the first fit used fallback font metrics)
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { try { fitCards(document.body); } catch (e) {} });
+// (old Chromium has fonts.ready as a function, newer browsers as a promise)
+if (document.fonts && document.fonts.ready) { const fr = typeof document.fonts.ready === 'function' ? document.fonts.ready() : document.fonts.ready; if (fr && fr.then) fr.then(() => { try { fitCards(document.body); } catch (e) {} }); }

@@ -17,13 +17,15 @@ const NET = (() => {
   const unb64 = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
   const rid = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return [...a].map(x => x.toString(16).padStart(2, '0')).join(''); };
   const EC = { name: 'ECDH', namedCurve: 'P-256' };
-  async function keyPair() { const k = await crypto.subtle.generateKey(EC, false, ['deriveKey']); return { k, pub: b64(await crypto.subtle.exportKey('raw', k.publicKey)) }; }
+  // old browsers (smart TVs) get a pure-JS Web Crypto from the old copy's polyfill (window.TN_SUBTLE)
+  const SUB = () => window.TN_SUBTLE || crypto.subtle;
+  async function keyPair() { const k = await SUB().generateKey(EC, false, ['deriveKey']); return { k, pub: b64(await SUB().exportKey('raw', k.publicKey)) }; }
   async function shared(priv, pubB64) {
-    const pub = await crypto.subtle.importKey('raw', unb64(pubB64), EC, false, []);
-    return crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, priv, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const pub = await SUB().importKey('raw', unb64(pubB64), EC, false, []);
+    return SUB().deriveKey({ name: 'ECDH', public: pub }, priv, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  async function seal(key, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))); return { iv: b64(iv), ct: b64(ct) }; }
-  async function open(key, p) { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, key, unb64(p.ct)); return JSON.parse(dec.decode(pt)); }
+  async function seal(key, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await SUB().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))); return { iv: b64(iv), ct: b64(ct) }; }
+  async function open(key, p) { const pt = await SUB().decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, key, unb64(p.ct)); return JSON.parse(dec.decode(new Uint8Array(pt))); }
 
   let client = null;
   function sb() {
@@ -36,7 +38,8 @@ const NET = (() => {
   const ready = () => !!(C.RELAY || C.SUPABASE_URL);
   const qs = k => new URLSearchParams(location.search).get(k);
   const newCode = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  const phoneUrl = code => new URL('phone.html?r=' + code, location.href).href;
+  // links always point at the normal pages (an old browser that opens one is sent to the old copy by the page itself)
+  const phoneUrl = code => new URL('phone.html?r=' + code, location.href).href.replace('/old/phone.html', '/phone.html');
 
   // ---------- host (the monitor page) ----------
   // makeRoom(env) -> Room; onLocal(msg) receives the monitor's own view
@@ -66,7 +69,7 @@ const NET = (() => {
         k.ch = S.channel('tn-' + code + '-' + p.cid, { config: { broadcast: { self: false } } });
         k.ch.on('broadcast', { event: 'm' }, async ({ payload }) => { try { const m = await open(key, payload); if (m.t === 'bye') return drop(p.cid); if (m.t === 'ping') return; room.message(k.c, m); } catch (e) { console.warn('bad msg', e); } });
         k.ch.subscribe(st => { if (st === 'SUBSCRIBED' && conns[p.cid] && !k.live) { k.live = true; room.join(k.c); room.message(k.c, hello); } });
-      } catch (e) { console.warn('handshake failed', e); }
+      } catch (e) { console.warn('handshake failed', e && (e.stack || e.message) || e); }
     });
     // a phone that closes or loses its connection leaves the presence list (after Supabase's timeout)
     main.on('presence', { event: 'leave' }, ({ key }) => { for (const cid in conns) if (conns[cid].pk === key) drop(cid); });
