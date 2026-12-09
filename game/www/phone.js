@@ -1,8 +1,12 @@
 /* 12 Nights digital: phone (390 px wide design, portrait). Private hand, resources and every choice of one player. */
 'use strict';
 const root = document.getElementById('stage');
-function fitPhone() { const s = innerWidth / 390; root.style.transform = `scale(${s})`; root.style.height = (innerHeight / s) + 'px'; }
-addEventListener('resize', fitPhone); fitPhone();
+// the page is drawn 390 px wide and scaled to the screen; its height is whatever the browser leaves (address bar etc.)
+// short screens (phone browsers, not the full-screen app) get a compact layout so cards keep their room (bug fix 2026-12-09)
+function fitPhone() { const s = innerWidth / 390, h = innerHeight / s; root.style.transform = `scale(${s})`; root.style.height = h + 'px';
+  document.body.classList.toggle('pshort', h < 800); document.body.classList.toggle('pvshort', h < 700); }
+let fitT = 0;
+addEventListener('resize', () => { fitPhone(); clearTimeout(fitT); fitT = setTimeout(() => { try { fitHandGrid(); } catch (e) {} }, 120); }); fitPhone();
 
 let S = null, up = false, tab = 'hand', sub = 0, view = null, sel = [], prepRm = null, errSeen = 0, errMsg = null;
 const ix = { hand: 0, mywiz: 0, acad: 0, hall: 0, prep: 0, bhand: 0, pr: 0 };
@@ -43,9 +47,11 @@ function fitHandGrid() {
 function fitZoom() {
   for (const zm of root.querySelectorAll('.zoom')) {
     const c = zm.querySelector(':scope>.ac,:scope>.wz'); if (!c) continue;
-    const W = zm.clientWidth - 44, H = zm.clientHeight - 6; if (W < 40 || H < 40) continue;
+    // never leave the card at its stylesheet scale: that drew it over the buttons when the free space was tiny (bug fix 2026-12-09)
     c.style.zoom = 1; c.style.transform = 'none'; const w = c.offsetWidth, h = c.offsetHeight; if (!w || !h) continue;
-    c.style.zoom = Math.min(W / w, H / h).toFixed(3);
+    const cs = getComputedStyle(zm), pw = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), ph = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);   // the battle plinth has padding
+    const W = Math.max(40, zm.clientWidth - pw - 44), H = Math.max(40, zm.clientHeight - ph - 6);
+    c.style.zoom = Math.max(.3, Math.min(W / w, H / h)).toFixed(3);
   }
 }   // hand tab opens on an overview of all hand cards; tapping one zooms it (Farshad 2026-11-05)   // in dungeon mode the player opened a tab from the bottom menu
 const me = () => S.G.players[S.G.me];

@@ -371,3 +371,33 @@ body.phone .pboard .oct.pick{background:#f3cf72!important;cursor:pointer;animati
 .ipk{color:#f3cf72;text-align:center;margin-top:6px}
 body.phone .pboard .oct.pick .itok{animation:ipk2 .9s ease-in-out infinite alternate}
 @keyframes ipk2{to{opacity:.45;transform:scale(.92)}}
+/* ---- phone fit fixes (2026-12-09): phone browsers leave less height than the installed app ---- */
+/* every phone screen scrolls when its content is taller than the screen, so no button is ever out of reach */
+body.phone #stage>.P{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.phone #stage>.P>*{flex-shrink:0}
+body.phone #stage>.P>.zoom,body.phone #stage>.P>.hgrid,body.phone #stage>.P>.pmap,body.phone #stage>.P>.dieb,body.phone #stage>.P>.ctr{flex-shrink:1}
+/* a big card keeps a minimum room instead of collapsing under the buttons */
+body.phone .zoom{min-height:190px}
+body.phone .hgrid{min-height:160px}
+/* the bottom menu always sits at the bottom */
+body.phone #stage>.P>.nav{margin-top:auto}
+/* dice screen: the die box shrinks with the screen instead of pushing the menu off */
+body.phone .P .dieb{flex:1 1 auto;height:auto;max-height:400px;min-height:230px}
+/* compact layout on short screens */
+body.phone.pshort #stage>.P{gap:8px;padding-top:max(10px,env(safe-area-inset-top))!important;padding-bottom:6px!important}
+body.phone.pshort .ph{padding:5px 12px!important;margin-bottom:2px!important}
+body.phone.pshort .P .ph{min-height:40px}
+body.phone.pshort .pres div{padding:5px 4px!important;font-size:19px!important}
+body.phone.pshort .pres .svi,body.phone.pshort .pool .svi{width:27px!important;height:27px!important}
+body.phone.pshort .nav{padding:4px 10px!important}
+body.phone.pshort .nav .tb{padding:3px 0!important}
+body.phone.pshort .nav .tb .svi{width:27px!important;height:27px!important}
+body.phone.pshort .btn{padding-top:10px!important;padding-bottom:10px!important}
+body.phone.pshort .hint{font-size:14px}
+body.phone.pshort[data-scr=fight] .fdc{flex:1 1 190px;min-height:190px}
+body.phone.pshort[data-scr=night] .ctr{margin:16px 4px!important;padding:20px 16px!important}
+body.phone.pvshort .zoom{min-height:170px}
+body.phone.pvshort .P .dieb{min-height:200px}
+body.phone.pvshort .die3{--s:112px;margin:6px auto}
+body.phone.pshort[data-scr=fight] .fdc{flex:1 1 140px;min-height:140px}
+body.phone.pvshort .zoom{min-height:150px}
