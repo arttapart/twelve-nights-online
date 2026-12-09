@@ -6,12 +6,12 @@
 <link rel="stylesheet" href="fonts.css">
 <script src="legacy.js"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{overflow-x:hidden;overflow-y:auto}
 body{background:#0b0a16 url(art/entry/entry_bg.webp) center/cover no-repeat;color:#efe9d6;font-family:Vazirmatn,sans-serif}
 #bgv{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s}
 #bgv.on{opacity:1}
 .mist{position:fixed;top:-10%;left:-10%;width:120%;height:120%;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(8,7,20,.55) 80%,rgba(8,7,20,.85) 100%)}
-main{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 16px;text-align:center}
+main{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 16px;text-align:center}
 h1{font-family:Lalezar,Vazirmatn;font-weight:400;color:#f3cf72;font-size:clamp(64px,11vh,120px);line-height:1;margin:0 0 4px;text-shadow:0 0 28px rgba(243,207,114,.45),0 4px 10px #000}
 p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 2px 6px #000}
 .btns{display:flex;flex-direction:column;align-items:center;width:100%}
@@ -27,7 +27,12 @@ p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 
 #code:focus{border-color:#f3cf72}
 #go{margin-top:10px;font-family:Lalezar,Vazirmatn;font-size:28px;color:#14112e;background:linear-gradient(#f6dc8e,#c99a3a);border:2px solid #6b4f1c;border-radius:10px;padding:4px 36px;cursor:pointer}
 #go:disabled{opacity:.6}
-#msg{min-height:30px;margin-top:8px;color:#ffb3a8;font-size:18px;text-shadow:0 2px 4px #000}
+#scan{display:none;flex-direction:column;align-items:center;margin-top:1vh}
+#scan.on{display:flex}
+#cam{width:min(320px,80vw);height:min(320px,80vw);object-fit:cover;border:3px solid #9a7b3c;border-radius:14px;background:#000;box-shadow:0 6px 16px #000}
+#scan .t{margin-top:8px;color:#cfc6e6;font-size:17px;text-shadow:0 2px 4px #000}
+.ph .pc{display:none}body:not(.ph) .pp{display:none}
+#msg,#smsg{min-height:30px;margin-top:8px;color:#ffb3a8;font-size:18px;text-shadow:0 2px 4px #000}
 </style></head>
 <body>
 <video id="bgv" muted loop playsinline autoplay preload="auto" poster="art/entry/entry_bg.webp"><source src="art/entry/entry_bg.webm" type="video/webm"><source src="art/entry/entry_bg.mp4" type="video/mp4"></video>
@@ -36,19 +41,46 @@ p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 
 <h1>۱۲ شب</h1>
 <p class="s">نسخهٔ آنلاین</p>
 <div class="btns">
-<a class="pl c" href="monitor.html" id="bc"><b>ایجاد اتاق</b></a>
-<button class="pl j" id="bj" type="button"><b>ورود به اتاق</b></button>
+<a class="pl c pc" href="monitor.html" id="bc"><b>ایجاد اتاق</b></a>
+<button class="pl c pp" id="bq" type="button"><b>اسکن کد QR</b></button>
+<div id="scan"><video id="cam" muted playsinline autoplay></video><div class="t">دوربین را روی QR صفحهٔ مشترک بگیرید</div><div id="smsg"></div></div>
+<button class="pl j" id="bj" type="button"><b class="pc">ورود به اتاق</b><b class="pp">ورود با کد اتاق</b></button>
 <form id="join" autocomplete="off"><input id="code" inputmode="numeric" maxlength="6" placeholder="------" aria-label="کد اتاق"><button id="go" type="submit">ورود</button><div id="msg"></div></form>
 </div>
 </main>
-<script src="config.js"></script><script src="vendor/relayclient.js"></script>
+<script src="config.js"></script><script src="vendor/relayclient.js"></script><script src="vendor/jsqr.js" defer></script>
 <script>
 (function () {
+  // a phone (touch screen, short side under 600px) joins as a player: QR scan or room code -> phone.html; it never opens the shared screen
+  var PH = window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  if (PH) document.body.className = 'ph';
   var v = document.getElementById('bgv');
   v.addEventListener('playing', function () { v.className = 'on'; });
   var p = v.play && v.play(); if (p && p.catch) p.catch(function () {});
   var J = document.getElementById('join'), I = document.getElementById('code'), M = document.getElementById('msg'), G = document.getElementById('go');
-  document.getElementById('bj').onclick = function () { J.className = 'on'; I.focus(); };
+  var S = document.getElementById('scan'), CAM = document.getElementById('cam'), SM = document.getElementById('smsg'), stream = null;
+  function stopScan() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; S.className = ''; }
+  document.getElementById('bj').onclick = function () { stopScan(); J.className = 'on'; I.focus(); };
+  document.getElementById('bq').onclick = function () {
+    J.className = ''; S.className = 'on'; SM.textContent = '';
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { SM.textContent = 'این مرورگر به دوربین دسترسی نمی‌دهد. کد اتاق را بزنید.'; return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (st) {
+      stream = st; CAM.srcObject = st; CAM.play();
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d');
+      (function tick() {
+        if (!stream) return;
+        if (CAM.readyState >= 2 && window.jsQR) {
+          var w = CAM.videoWidth, h = CAM.videoHeight, k = Math.min(1, 640 / Math.max(w, h)); cv.width = w * k; cv.height = h * k;
+          cx.drawImage(CAM, 0, 0, cv.width, cv.height);
+          var r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+          var m = r && /[?&]r=(\d{6})/.exec(r.data);
+          if (m) { stopScan(); location.href = 'phone.html?r=' + m[1]; return; }
+          if (r) SM.textContent = 'این QR مال بازی ۱۲ شب نیست.';
+        }
+        setTimeout(tick, 200);
+      })();
+    }).catch(function () { SM.textContent = 'اجازهٔ دوربین داده نشد. کد اتاق را بزنید.'; S.className = 'on'; });
+  };
   I.oninput = function () { I.value = I.value.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, '').slice(0, 6); M.textContent = ''; };
   // the room exists when its shared screen (host) is in the room channel's presence list
   function check(code, done) {
@@ -68,7 +100,7 @@ p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 
     G.disabled = true; M.textContent = '';
     check(code, function (ok) {
       G.disabled = false;
-      if (ok) location.href = 'monitor.html?r=' + code;
+      if (ok) location.href = (PH ? 'phone.html?r=' : 'monitor.html?r=') + code;
       else M.textContent = 'اتاقی با این کد پیدا نشد.';
     });
   };
