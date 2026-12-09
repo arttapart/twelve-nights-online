@@ -31,7 +31,15 @@ const api = connect('phone', (m, u) => {
   if (S.err && S.err.n > errSeen) { errSeen = S.err.n; errMsg = S.err.t; SFX.play('error'); setTimeout(() => { errMsg = null; render(); }, 3500); }
   if (!G || !G.battle) prepRm = null;
   render();
+  if (G && !preArt.on) preArt();
 });
+// card pictures load in the background once the game starts, so a card never shows up half-drawn (fix 2026-12-09)
+function preArt() {
+  preArt.on = 1; const A = (typeof ART !== 'undefined' && ART) || {};
+  const q = [...Object.values(A.cards || {}), ...Object.values(A.wcards || {}), ...Object.values(A.backs || {})].filter(x => typeof x === 'string');
+  const next = () => { const u = q.shift(); if (!u) return; const im = new Image(); im.onload = im.onerror = () => setTimeout(next, 30); im.src = artU(u); };
+  for (let i = 0; i < 3; i++) next();
+}
 const act = a => api.send({ t: 'act', a });
 let dunAway = false;
 let itemWin = false, itemPick = null;   // «...» window of the items outside the slots: pick an item, then the slot it replaces (Farshad 2026-12-09)
@@ -56,7 +64,7 @@ function fitHandGrid() {
 // a single card shown big (carousels): as large as its free space allows, fully readable
 function fitZoom() {
   for (const zm of root.querySelectorAll('.zoom')) {
-    const c = zm.querySelector(':scope>.ac,:scope>.wz'); if (!c) continue;
+    const c = [...zm.children].find(e => !e._ghost && e.matches('.ac,.wz')); if (!c) continue;   // never the card that is sliding out (it left the new card unfitted, over the buttons: fix 2026-12-09)
     // never leave the card at its stylesheet scale: that drew it over the buttons when the free space was tiny (bug fix 2026-12-09)
     c.style.zoom = 1; c.style.transform = 'none'; const w = c.offsetWidth, h = c.offsetHeight; if (!w || !h) continue;
     const cs = getComputedStyle(zm), pw = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), ph = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);   // the battle plinth has padding
@@ -76,6 +84,7 @@ function bindCode() {
   const i = document.getElementById('rcode'), go = () => { const v = (i.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, ''); if (v.length === 6) location.href = location.pathname + '?r=' + v; else i.style.borderColor = '#ff6b6b'; };
   document.getElementById('rgo').onclick = go; i.onkeydown = e => { if (e.key === 'Enter') go(); };
 }
+morph.pre = () => fitHandGrid();
 function render() {
   if (typeof api !== 'undefined' && api.needCode) { root.innerHTML = P(codeForm()); bindCode(); return; }
   if (!up || !S) {
@@ -93,7 +102,6 @@ function render() {
   const sk = !G ? 'lobby' : [G.phase, G.battle ? 'b' + (G.battle.phase || '') : '', G.fight && G.fight.pid === G.me ? 'f' : '', DQ || (mine && isDieQ(mine)) ? 'dq' : mine ? 'q' + mine.id : '', view || '', myTurn() && S.ui && S.ui.dun ? 'd' : '', tab].join('|');
   morph(root, P(h + (errMsg ? `<div class="perr">${esc(errMsg)}</div>` : '')), sk);
   rollShow();   // after the patch, so the die on screen is the one that lands
-  fitHandGrid();
   bind();
 }
 
@@ -315,7 +323,7 @@ function boardP() {
     o += `<div class="pboard"><div class="pbox"><h5>مشعل و کلنگ – ۳ جا</h5><div class="tslots">${Array.from({ length: 3 }, (_, k) => k < p.torch ? `<i>${sv('torch')}</i>` : k < p.torch + p.pick ? `<i>${sv('pick')}</i>` : '<i class="e"></i>').join('')}</div></div>
 <div class="pbox pwand" style="--wc:${WCOL[p.wand]}"><h5 style="color:var(--wc)">چوب‌دستی</h5><img class="wandc" src="${artU('wands/w' + Math.min(4, p.wand) + '.webp')}"><div class="wrow"><span style="color:var(--wc);font-weight:700">سطح ${fa(p.wand)}</span><div class="dfaces wc dmagf">${DIEF[p.wand].map(v => `<b class="dl${p.wand}">${diaH(v)}</b>`).join('')}</div></div></div>
 <div class="pbox pitems"><h5>وسایل جادویی</h5>${p.items.length > act2.length ? `<div class="oplus" data-do="itemsw"><svg viewBox="0 0 40 40"><polygon points="12,2 28,2 38,12 38,28 28,38 12,38 2,28 2,12" fill="none" stroke="#ded4bb" stroke-width="2"/><circle cx="12.5" cy="20" r="2.3" fill="#ded4bb"/><circle cx="20" cy="20" r="2.3" fill="#ded4bb"/><circle cx="27.5" cy="20" r="2.3" fill="#ded4bb"/></svg></div>` : ''}<div class="octs">${[0, 1].map(k => k === 1 && !p.ups.slot2 ? `<div class="oct lk">${sv('lock')}</div>` : `<div class="oct ${p.items[k] ? 'has' : ''} ${itemPick ? 'pick' : ''}"${itemPick ? ` data-do="islot" data-i="${k}"` : ''}>${p.items[k] ? `<img class="itok" src="${artU('items/' + p.items[k] + '.webp')}">` : ''}</div>`).join('')}</div>${itemWin ? `<div class="iwin" data-do="iwclose"><div class="iwb"><h5>وسایل دیگر</h5><div class="iwl">${p.items.filter(k => !act2.includes(k)).map(k => `<div class="iwi" data-do="ipick" data-k="${k}"><img class="itok" src="${artU('items/' + k + '.webp')}"><b>${ITEMN[k]}</b></div>`).join('')}</div></div></div>` : ''}${itemPick ? `<div class="lbl ipk">جایگاه <b>${ITEMN[itemPick]}</b> را انتخاب کن</div>` : ''}${p.items.length ? `<div class="lbl" style="margin-top:6px">${p.items.map(k => `<div>${act2.includes(k) ? '✓' : '·'} <b>${ITEMN[k]}</b>: ${ITEMT[k]}</div>`).join('')}</div>` : ''}</div>
-<div class="pbox pstat">${[[['deck', p.deckN], ['disc', p.discardN], ['rm', p.removedN]], [['wound', p.wounds], ['hunt', p.hunt], ['chest', p.chests]]].map(g => `<div class="pslice">${g.map(([k, v]) => `<span><img class="lic" src="${artU('icons/line_' + k + '.png')}">${fa(v)}</span>`).join('')}</div>`).join('')}</div>${hpBox(p.hp)}</div>`;
+<div class="pbox pstat">${[[['deck', p.deckN], ['disc', p.discardN], ['rm', p.removedN]], [['wound', p.wounds], ['hunt', p.hunt], ['chest', p.chests]]].map(g => `<div class="pslice">${g.map(([k, v]) => `<span><img class="lic" src="${artU('icons/line_' + k + '.webp')}">${fa(v)}</span>`).join('')}</div>`).join('')}</div>${hpBox(p.hp)}</div>`;
   } else if (sub === 1) {
     const T = G.turn, have = r => (mt ? T.pool[r] || 0 : 0) + p.store[r];
     o += `<div class="pmsg gold" style="display:flex;gap:10px;justify-content:center;align-items:center">موجود: ${sv('coin')}${fa(have('coin'))} ${sv('scr')}${fa(have('scroll'))} ${sv('ess')}${fa(have('ess'))}</div><div class="upl">${Object.entries(UPN).map(([k, [n, b, a, c]]) => {

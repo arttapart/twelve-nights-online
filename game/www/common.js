@@ -303,6 +303,7 @@ function aEnter(el, ctx) {
 }
 function aLeave(el, ctx) {
   if (!ANIM.on || !el.animate || !el.offsetParent || ctx.n > 40) { el.remove(); return; }
+  if (document.body.classList.contains('phone') && !(el.dataset && el.dataset.k)) { el.remove(); return; }   // phone: plain rows/buttons go at once (their ghosts doubled the buttons, fix 2026-12-09)
   const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) { el.remove(); return; }
   const op = el.offsetParent, opw = op.offsetWidth * op.offsetHeight; if (!el.dataset.k && w * h > opw * 0.4) { el.remove(); return; }
   Object.assign(el.style, { position: 'absolute', left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: w + 'px', height: h + 'px', margin: '0', pointerEvents: 'none', zIndex: 5 });
@@ -361,6 +362,7 @@ function morph(root, html, screenKey) { morph0(root, html, screenKey); try { fit
 function morph0(root, html, screenKey) {
   if (!ANIM.on || !root.firstChild || root._sk !== screenKey) {
     const changed = root._sk !== undefined && root._sk !== screenKey; root._sk = screenKey; root.innerHTML = html;
+    if (typeof morph.pre === 'function') try { morph.pre(root); } catch (e) {}   // phone: cards get their final size BEFORE any animation reads it (fix 2026-12-09)
     if (changed && ANIM.on) { const top = root.firstElementChild; if (top) [...top.children].forEach((el, i) => { if (el.classList.contains('nav') || el.classList.contains('ph') || !el.animate || hasCssAnim(el)) return; el.animate([{ opacity: 0, transform: `translate(${ANIM.dir * 40}px, ${ANIM.dir ? 0 : 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, delay: Math.min(i, 8) * 35, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); }); }
     ANIM.swipe = 0; ANIM.dir = 0; return;
   }
@@ -368,6 +370,7 @@ function morph0(root, html, screenKey) {
   const tpl = document.createElement('template'); tpl.innerHTML = html;
   const ctx = { n: 0, p: 0, enter: [] };
   patchKids(root, tpl.content, ctx);
+  if (typeof morph.pre === 'function') try { morph.pre(root); } catch (e) {}
   for (const el of ctx.enter) aEnter(el, ctx);
   for (const [el, r0] of before) {
     if (!el.isConnected || el._ghost || !el.animate) continue;

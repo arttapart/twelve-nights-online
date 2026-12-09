@@ -7326,30 +7326,30 @@
    "15": "demons/16.webp"
   },
   "icons": {
-   "hand": "icons/hand.png",
-   "mywiz": "icons/mywiz.png",
-   "acad": "icons/acad.png",
-   "hall": "icons/hall.png",
-   "board": "icons/board.png",
-   "die": "icons/die.png",
-   "dun": "icons/dun.png",
-   "lock": "icons/lock.png",
-   "coin": "icons/coin.png",
-   "scr": "icons/scr.png",
-   "ess": "icons/ess.png",
-   "fame": "icons/fame.png",
-   "torch": "icons/torch.png",
-   "pick": "icons/pick.png",
-   "step": "icons/step.png",
-   "tele": "icons/tele.png",
-   "pow": "icons/pow.png",
-   "gob": "icons/gobhead.png",
-   "deck": "icons/deck.png",
-   "disc": "icons/disc.png",
-   "rm": "icons/rm.png",
-   "wound": "icons/wound.png",
-   "chest": "icons/chest.png",
-   "hunt": "icons/hunt.png"
+   "hand": "icons/hand.webp",
+   "mywiz": "icons/mywiz.webp",
+   "acad": "icons/acad.webp",
+   "hall": "icons/hall.webp",
+   "board": "icons/board.webp",
+   "die": "icons/die.webp",
+   "dun": "icons/dun.webp",
+   "lock": "icons/lock.webp",
+   "coin": "icons/coin.webp",
+   "scr": "icons/scr.webp",
+   "ess": "icons/ess.webp",
+   "fame": "icons/fame.webp",
+   "torch": "icons/torch.webp",
+   "pick": "icons/pick.webp",
+   "step": "icons/step.webp",
+   "tele": "icons/tele.webp",
+   "pow": "icons/pow.webp",
+   "gob": "icons/gobhead.webp",
+   "deck": "icons/deck.webp",
+   "disc": "icons/disc.webp",
+   "rm": "icons/rm.webp",
+   "wound": "icons/wound.webp",
+   "chest": "icons/chest.webp",
+   "hunt": "icons/hunt.webp"
   },
   "files": {
    "chal": [
@@ -7443,12 +7443,12 @@
     "wands/w4.webp"
    ],
    "icons": [
-    "icons/line_chest.png",
-    "icons/line_deck.png",
-    "icons/line_disc.png",
-    "icons/line_hunt.png",
-    "icons/line_rm.png",
-    "icons/line_wound.png"
+    "icons/line_chest.webp",
+    "icons/line_deck.webp",
+    "icons/line_disc.webp",
+    "icons/line_hunt.webp",
+    "icons/line_rm.webp",
+    "icons/line_wound.webp"
    ]
   },
   "wcards": {
