@@ -30,5 +30,9 @@ try {
     fs.writeFileSync(p, r.code);
   }
 } catch (e) { if (e.code === 'MODULE_NOT_FOUND') console.warn('esbuild missing: site not lowered for old browsers'); else throw e; }
+// pages send old browsers (smart TVs) to the old/ copy built below
+const BL = require('./build_legacy');
+for (const f of ['index.html', 'monitor.html', 'phone.html']) { const p = path.join(SITE, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<head>/, '<head>' + BL.OLD_SNIPPET)); }
+if (process.env.NO_OLD !== '1') BL(SITE);
 fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
 console.log('site built:', SITE, useSb ? '(Supabase ' + url + ')' : '(relay ' + relay + ')');
