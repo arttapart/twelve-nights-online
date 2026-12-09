@@ -5,7 +5,7 @@
   "description": "12 Nights online: web shared screen + PWA phones over Supabase Realtime",
   "scripts": {
     "test": "node test/bot.js 40",
-    "dev": "cd .. && npm start"
+    "dev": "cd .. && npm run local"
   },
   "license": "UNLICENSED",
   "devDependencies": {
