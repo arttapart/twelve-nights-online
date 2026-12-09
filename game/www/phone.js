@@ -251,6 +251,8 @@ function tabP() {
       o += `<div class="hgrid">${h.map((x, j) => `<div class="hgc" data-hg="${j}">${acard(x.c)}</div>`).join('')}</div><div class="lbl" style="text-align:center">${fa(h.length)} کارت در دست – برای دیدن بزرگ روی کارت بزن</div>`;
     } else if (h.length) {
       const c = card(h[i].c);
+      // the swipe hint sits in the free space above the card (Farshad 2026-12-09)
+      o += mt ? hintH('برای بازی، کارت را به بالا بکش') : hintH('الان نوبت شما نیست', true);
       o += `<div class="zoom" data-car="hand">${acard(h[i].c, { k: '-' + h[i].u })}${arrsF()}</div>${dotsH(h.length, i)}`;
       if (mt) {
         const btns = [];
@@ -261,8 +263,7 @@ function tabP() {
           if (c.strip && c.ty !== 'magic') btns.push(`<div class="btn grn" data-play="strip" data-u="${h[i].u}">نوار سیاه‌چال</div>`);
         }
         o += btns.length ? `<div class="brow">${btns.join('')}</div>` : '';
-        o += hintH('برای بازی، کارت را به بالا بکش');
-      } else o += hintH('الان نوبت شما نیست', true);
+      }
     } else o += `<div class="ctr" style="flex:1;gap:10px"><div class="lbl" style="font-size:16px;text-align:center">${mt ? 'دستت خالی است' : 'کارت‌ها در شروع نوبتت کشیده می‌شوند'}</div><div class="lbl">دک ${fa(p.deckN)} کارت – سوخته ${fa(p.discardN)}</div></div>`;
     if (mt) {
       const extra = [];

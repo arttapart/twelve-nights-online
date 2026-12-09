@@ -7239,6 +7239,18 @@
    "wizards/B18.webp": [
     900,
     1337
+   ],
+   "wizards/N1.webp": [
+    900,
+    1337
+   ],
+   "wizards/N2.webp": [
+    900,
+    1337
+   ],
+   "wizards/N4.webp": [
+    900,
+    1337
    ]
   },
   "cards": {
@@ -7493,7 +7505,10 @@
    "B15": "wizards/B15.webp",
    "B16": "wizards/B16.webp",
    "B17": "wizards/B17.webp",
-   "B18": "wizards/B18.webp"
+   "B18": "wizards/B18.webp",
+   "N1": "wizards/N1.webp",
+   "N2": "wizards/N2.webp",
+   "N4": "wizards/N4.webp"
   }
  },
  "texts": {},

@@ -73,14 +73,16 @@ function wcardArt(w, art, tok, m, o) {
 // Monitor shows only the icon; the phone also shows the ability text. Everything is sized in cqw so the card scales as one picture.
 const WC2 = { S: { sh: [160, 173], so: [850, 72], dm: [846, 1773], pw: '#6a40a8', dot: '#eeeeef' },
   L: { sh: [170, 168], so: [846, 80], dm: [850, 1803], pw: '#9a7a2a', dot: '#948e51' },
-  B: { sh: [160, 178], so: [850, 84], dm: [848, 1796], pw: '#1f9a8e', dot: '#838588' } };
+  B: { sh: [160, 178], so: [850, 84], dm: [848, 1796], pw: '#1f9a8e', dot: '#838588' },
+  // novices = his printed novice card (white, olive frame): only the power in the diamond; the name is printed on the card
+  N: { sh: [0, 0], so: [0, 0], dm: [845, 1790], pw: '#afa21a', dot: '#7a8c1e' } };
 function wcardV2(w, art, tok, m, o) {
   const G = WC2[w.g], X = v => (100 * (v + 104) / 1904).toFixed(2) + '%', Y = v => (100 * (v + 150) / 2828).toFixed(2) + '%';
   let dots = '';
   for (let i = 0; i < w.L; i++) { const a = (i - (w.L - 1) / 2) * 27.5 * Math.PI / 180; dots += `<i class="wlv" style="left:${X(G.so[0] + 135 * Math.sin(a))};top:${Y(G.so[1] - 135 * Math.cos(a))};background:${G.dot}"></i>`; }
   const d = Math.max(1, w.d - m), pw = (w.pq || !w.p) ? '؟' : fa(w.p), n = (w.txt || '').length;
   const ic = (TN[w.t] && w.t !== "-") ? `<svg class="wti"><use href="#wt-${w.t}"/></svg>` : '';
-  return `<div class="wz wv2 g${w.g} ${o.cls || ''}" data-k="w-${esc(w.id)}${o.k || ''}" ${o.attr || ''} style="background-image:url('${artU(art)}')">${tok ? `<div class="mk">${fa(tok)}-</div>` : ''}<b class="wdef ${m ? 'hit' : ''}" style="left:${X(G.sh[0])};top:${Y(G.sh[1])}">${fa(d)}</b>${dots}<b class="wpw" style="left:${X(G.dm[0])};top:${Y(G.dm[1])};color:${G.pw}">${pw}</b><div class="wband">${ic}${ic ? '<i class="wsep"></i>' : ''}<div class="wtx ${n > 95 ? 'xs' : n > 68 ? 's' : ''}">${esc(w.txt)}</div></div></div>`;
+  return `<div class="wz wv2 g${w.g} ${o.cls || ''}" data-k="w-${esc(w.id)}${o.k || ''}" ${o.attr || ''} style="background-image:url('${artU(art)}')">${tok ? `<div class="mk">${fa(tok)}-</div>` : ''}${w.g !== 'N' ? `<b class="wdef ${m ? 'hit' : ''}" style="left:${X(G.sh[0])};top:${Y(G.sh[1])}">${fa(d)}</b>` : ''}${dots}<b class="wpw" style="left:${X(G.dm[0])};top:${Y(G.dm[1])};color:${G.pw}">${pw}</b>${w.g !== 'N' ? `<div class="wband">${ic}${ic ? '<i class="wsep"></i>' : ''}<div class="wtx ${n > 95 ? 'xs' : n > 68 ? 's' : ''}">${esc(w.txt)}</div></div>` : ''}</div>`;
 }
 function wcard(id, tok = 0, o = {}) {
   const w = wiz(id); if (!w) return '';
