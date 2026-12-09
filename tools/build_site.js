@@ -20,5 +20,15 @@ for (const f of ['monitor.html', 'phone.html']) { const p = path.join(SITE, f); 
 if (!useSb) fs.rmSync(path.join(SITE, 'vendor', 'supabase.js'), { force: true });
 // a new service-worker cache name per build
 const sw = path.join(SITE, 'sw.js'); fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace("'tn-v1'", `'tn-${Date.now().toString(36)}'`));
+// old browsers (smart-TV Chromium 56+): lower modern JS/CSS syntax
+try {
+  const esb = require('esbuild'), T = ['chrome56', 'safari11', 'firefox60'];
+  const walk = d => fs.readdirSync(d).flatMap(n => { const p = path.join(d, n); return fs.statSync(p).isDirectory() ? (n === 'art' || n === 'fonts' ? [] : walk(p)) : [p]; });
+  for (const p of walk(SITE)) {
+    const ext = path.extname(p); if (!['.js', '.css'].includes(ext) || /dtex\.js$/.test(p)) continue;
+    const r = esb.transformSync(fs.readFileSync(p, 'utf8'), { loader: ext.slice(1), target: T, charset: 'utf8', legalComments: 'none' });
+    fs.writeFileSync(p, r.code);
+  }
+} catch (e) { if (e.code === 'MODULE_NOT_FOUND') console.warn('esbuild missing: site not lowered for old browsers'); else throw e; }
 fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
 console.log('site built:', SITE, useSb ? '(Supabase ' + url + ')' : '(relay ' + relay + ')');

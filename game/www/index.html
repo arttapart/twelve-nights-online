@@ -4,26 +4,75 @@
 <title>۱۲ شب</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14112e"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="fonts.css">
+<script src="legacy.js"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%}
-body{background:radial-gradient(ellipse at 50% 0%,#2a2360 0%,#14112e 55%,#0a0918 100%);color:#efe9d6;font-family:Vazirmatn,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px 16px;min-height:100vh}
-main{width:100%;max-width:760px;text-align:center}
-h1{font-family:Lalezar,Vazirmatn;font-weight:400;color:#f3cf72;font-size:72px;margin:0 0 6px;text-shadow:0 0 24px #f3cf7255}
-p.s{color:#bdb6d6;margin:0 0 30px}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-a.c{display:block;text-decoration:none;color:inherit;background:rgba(20,17,46,.85);border:1px solid #f3cf7288;border-radius:16px;padding:26px 18px;transition:transform .15s,border-color .15s}
-a.c:hover{transform:translateY(-3px);border-color:#f3cf72}
-a.c b{display:block;font-family:Lalezar,Vazirmatn;font-weight:400;font-size:30px;color:#ffe7a6;margin-bottom:8px}
-a.c span{color:#bdb6d6;font-size:15px;line-height:1.8}
-@media (max-width:560px){.g{grid-template-columns:1fr}h1{font-size:56px}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{background:#0b0a16 url(art/entry/entry_bg.webp) center/cover no-repeat;color:#efe9d6;font-family:Vazirmatn,sans-serif}
+#bgv{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s}
+#bgv.on{opacity:1}
+.mist{position:fixed;top:-10%;left:-10%;width:120%;height:120%;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(8,7,20,.55) 80%,rgba(8,7,20,.85) 100%)}
+main{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 16px;text-align:center}
+h1{font-family:Lalezar,Vazirmatn;font-weight:400;color:#f3cf72;font-size:clamp(64px,11vh,120px);line-height:1;margin:0 0 4px;text-shadow:0 0 28px rgba(243,207,114,.45),0 4px 10px #000}
+p.s{color:#cfc6e6;margin:0 0 4vh;font-size:clamp(16px,2.4vh,24px);text-shadow:0 2px 6px #000}
+.btns{display:flex;flex-direction:column;align-items:center;width:100%}
+.pl{position:relative;display:block;width:min(560px,92vw);aspect-ratio:900/330;margin:1.2vh 0;border:0;padding:0;background:center/100% 100% no-repeat;cursor:pointer;font:inherit;color:inherit;transition:transform .18s,filter .18s;filter:drop-shadow(0 8px 14px rgba(0,0,0,.7))}
+.pl:hover,.pl:focus{transform:scale(1.04);outline:none;filter:drop-shadow(0 0 18px rgba(190,140,255,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.7))}
+.pl.j:hover,.pl.j:focus{filter:drop-shadow(0 0 18px rgba(80,230,210,.5)) drop-shadow(0 8px 14px rgba(0,0,0,.7))}
+.pl.c{background-image:url(art/entry/b_create.webp)}
+.pl.j{background-image:url(art/entry/b_join.webp)}
+.pl b{position:absolute;top:0;bottom:0;left:30%;right:8%;display:flex;align-items:center;justify-content:center;font-family:Lalezar,Vazirmatn;font-weight:400;font-size:clamp(28px,6.2vw,46px);color:#f6e2a8;text-shadow:0 0 12px rgba(0,0,0,.95),0 2px 3px #000}
+#join{display:none;flex-direction:column;align-items:center;margin-top:1vh}
+#join.on{display:flex}
+#code{width:min(360px,80vw);font-family:Lalezar,Vazirmatn;font-size:48px;letter-spacing:12px;text-align:center;direction:ltr;color:#f6e2a8;background:rgba(10,9,20,.85);border:2px solid #9a7b3c;border-radius:12px;padding:6px 10px;outline:none;box-shadow:inset 0 3px 10px #000}
+#code:focus{border-color:#f3cf72}
+#go{margin-top:10px;font-family:Lalezar,Vazirmatn;font-size:28px;color:#14112e;background:linear-gradient(#f6dc8e,#c99a3a);border:2px solid #6b4f1c;border-radius:10px;padding:4px 36px;cursor:pointer}
+#go:disabled{opacity:.6}
+#msg{min-height:30px;margin-top:8px;color:#ffb3a8;font-size:18px;text-shadow:0 2px 4px #000}
 </style></head>
-<body><main>
+<body>
+<video id="bgv" muted loop playsinline autoplay preload="auto" poster="art/entry/entry_bg.webp"><source src="art/entry/entry_bg.webm" type="video/webm"><source src="art/entry/entry_bg.mp4" type="video/mp4"></video>
+<div class="mist"></div>
+<main>
 <h1>۱۲ شب</h1>
 <p class="s">نسخهٔ آنلاین</p>
-<div class="g">
-<a class="c" href="phone.html"><b>ورود با گوشی</b><span>کد اتاق را از صفحهٔ مشترک بزنید، یا QR را با دوربین اسکن کنید.</span></a>
-<a class="c" href="monitor.html"><b>صفحهٔ مشترک تازه</b><span>روی لپ‌تاپ یا تلویزیون باز کنید. یک کد اتاق ساخته می‌شود.</span></a>
+<div class="btns">
+<a class="pl c" href="monitor.html" id="bc"><b>ایجاد اتاق</b></a>
+<button class="pl j" id="bj" type="button"><b>ورود به اتاق</b></button>
+<form id="join" autocomplete="off"><input id="code" inputmode="numeric" maxlength="6" placeholder="------" aria-label="کد اتاق"><button id="go" type="submit">ورود</button><div id="msg"></div></form>
 </div>
 </main>
+<script src="config.js"></script><script src="vendor/relayclient.js"></script>
+<script>
+(function () {
+  var v = document.getElementById('bgv');
+  v.addEventListener('playing', function () { v.className = 'on'; });
+  var p = v.play && v.play(); if (p && p.catch) p.catch(function () {});
+  var J = document.getElementById('join'), I = document.getElementById('code'), M = document.getElementById('msg'), G = document.getElementById('go');
+  document.getElementById('bj').onclick = function () { J.className = 'on'; I.focus(); };
+  I.oninput = function () { I.value = I.value.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, '').slice(0, 6); M.textContent = ''; };
+  // the room exists when its shared screen (host) is in the room channel's presence list
+  function check(code, done) {
+    var C = window.TN_CONFIG || {};
+    if (!C.RELAY || !window.RelayClient) return done(true);
+    var cl = RelayClient.createClient(C.RELAY), fin = false;
+    var ch = cl.channel('tn-' + code, { config: { presence: { key: 'probe-' + Math.random().toString(36).slice(2) } } });
+    function end(ok) { if (fin) return; fin = true; try { cl.removeChannel(ch); } catch (e) {} done(ok); }
+    ch.on('presence', { event: 'sync' }, function () { var st = ch.presenceState(); if (st.host && st.host.length) end(true); });
+    ch.subscribe(function () {});
+    setTimeout(function () { end(false); }, 5000);
+  }
+  J.onsubmit = function (e) {
+    e.preventDefault();
+    var code = I.value;
+    if (!/^\d{6}$/.test(code)) { M.textContent = 'کد اتاق ۶ رقم است.'; return; }
+    G.disabled = true; M.textContent = '';
+    check(code, function (ok) {
+      G.disabled = false;
+      if (ok) location.href = 'monitor.html?r=' + code;
+      else M.textContent = 'اتاقی با این کد پیدا نشد.';
+    });
+  };
+})();
+</script>
 <script src="pwa.js"></script>
 </body></html>

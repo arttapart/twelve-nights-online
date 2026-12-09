@@ -28,6 +28,16 @@ function serve(req, res) {
     // pages and code are always checked again (a new deploy reaches players at once); art and fonts are cached for a day
     const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, 'Cache-Control': code ? 'no-cache' : 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding' };
     if (gz) h['Content-Encoding'] = 'gzip';
+    h['Accept-Ranges'] = 'bytes';
+    // byte ranges (Safari/iPhone and smart-TV players ask for video in parts)
+    const rg = !gz && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (rg) {
+      const n = o.body.length; let a = rg[1] === '' ? n - +rg[2] : +rg[1], z = rg[1] === '' || rg[2] === '' ? n - 1 : Math.min(+rg[2], n - 1);
+      if (a < 0) a = 0;
+      if (a > z || a >= n) { res.writeHead(416, { 'Content-Range': 'bytes */' + n }); return res.end(); }
+      h['Content-Range'] = 'bytes ' + a + '-' + z + '/' + n; h['Content-Length'] = z - a + 1;
+      res.writeHead(206, h); return res.end(req.method === 'HEAD' ? undefined : o.body.subarray(a, z + 1));
+    }
     res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : o.body);
   });
 }
