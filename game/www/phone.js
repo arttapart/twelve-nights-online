@@ -5,6 +5,16 @@ const root = document.getElementById('stage');
 // short screens (phone browsers, not the full-screen app) get a compact layout so cards keep their room (bug fix 2026-12-09)
 function fitPhone() { const s = innerWidth / 390, h = innerHeight / s; root.style.transform = `scale(${s})`; root.style.height = h + 'px';
   document.body.classList.toggle('pshort', h < 800); document.body.classList.toggle('pvshort', h < 700); }
+// full screen on the first touch, so the browser bars give their height back to the game (Farshad 2026-12-09)
+// (not when it runs as an installed app; again on the next touch if the player left full screen; iPhone Safari has no full screen for pages)
+function goFull() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return;
+  if (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) return;
+  const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (!rq) return;
+  try { const pr = rq.call(el, { navigationUI: 'hide' }); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+}
+addEventListener('pointerup', goFull, true);
 let fitT = 0;
 addEventListener('resize', () => { fitPhone(); clearTimeout(fitT); fitT = setTimeout(() => { try { fitHandGrid(); } catch (e) {} }, 120); }); fitPhone();
 
