@@ -3,7 +3,7 @@
 //   /12nights/    12 Nights online (static site built by tools/build_site.js into dist/site) + its relay at /12nights/relay
 // Later games get their own folder and relay path the same way.
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const { attach } = require('./relay.js');
 const ROOT = path.join(__dirname, '..');
 const GAMES = [{ id: '12nights', title: '۱۲ شب', dir: path.join(ROOT, 'dist', 'site') }];
@@ -19,12 +19,28 @@ function serve(req, res) {
   let rel = u.slice(g.id.length + 2); if (!rel || rel.endsWith('/')) rel += 'index.html';
   const f = path.normalize(path.join(g.dir, rel));
   if (!f.startsWith(g.dir + path.sep)) { res.writeHead(404); return res.end(); }
-  fs.readFile(f, (e, b) => {
+  const ext = path.extname(f).toLowerCase();
+  const code = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && (code || ext === '.svg' || ext === '.json' || ext === '.txt');
+  getFile(f, gz, (e, o) => {
     if (e) { res.writeHead(404); return res.end('not found'); }
-    const ext = path.extname(f).toLowerCase(), html = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
-    // pages and code are always checked again, so a new deploy reaches players at once; art and fonts are cached for a day
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': html ? 'no-cache' : 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-    res.end(b);
+    if (req.headers['if-none-match'] === o.etag) { res.writeHead(304, { ETag: o.etag }); return res.end(); }
+    // pages and code are always checked again (a new deploy reaches players at once); art and fonts are cached for a day
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, 'Cache-Control': code ? 'no-cache' : 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding' };
+    if (gz) h['Content-Encoding'] = 'gzip';
+    res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : o.body);
+  });
+}
+// files are read once and kept in memory (gzipped copies for text); the site is small and does not change while running
+const CACHE = new Map();
+function getFile(f, gz, cb) {
+  const k = f + (gz ? '|gz' : ''), hit = CACHE.get(k); if (hit) return cb(null, hit);
+  fs.readFile(f, (e, b) => {
+    if (e) return cb(e);
+    const body = gz ? zlib.gzipSync(b, { level: 9 }) : b;
+    const o = { body, etag: '"' + crypto.createHash('sha1').update(b).digest('base64').slice(0, 20) + (gz ? 'g' : '') + '"' };
+    if (body.length < 4e6) CACHE.set(k, o);
+    cb(null, o);
   });
 }
 const server = http.createServer(serve);
