@@ -13,5 +13,5 @@ jobs:
       - run: node tools/build.js && cd game && npm install && node test/bot.js 20
       - name: online end-to-end
         run: |
-          node tools/build_site.js && npm install
+          npm install && node tools/build_site.js
           cd game && npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium && node test/e2e_online.js
