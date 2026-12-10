@@ -92,7 +92,7 @@ body.emode #pe-tg{background:#ff3b6b;color:#fff}
 </head><body>
 <div id="app">
 <header><h1>ویرایشگر ۱۲ شب</h1><span class="tag" id="ver"></span><span class="sp"></span><span id="status">در حال باز شدن…</span>
-<button class="btn g" id="b-theme" title="روشن / تیره">◐</button></header>
+<button class="btn" id="b-save" title="ذخیره و انتشار روی سایت بازی (Ctrl+S)">ذخیره و انتشار</button><button class="btn g" id="b-theme" title="روشن / تیره">◐</button></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 </div>
@@ -130,6 +130,19 @@ async function delFile(path) { if (FILES[path]) URL.revokeObjectURL(FILES[path].
 function artRefsOf(a) { const s = new Set(); (function walk(o) { if (!o) return; if (typeof o === 'string') { s.add(o); return; } if (typeof o === 'object') for (const k in o) if (k !== 'mode' && k !== 'dims') walk(o[k]); })(a); return s; }
 function artRefs() { return artRefsOf(W.art); }
 let BASE_ART = null;   // art list of the last version loaded from GitHub
+// Three-way merge (Farshad 2026-12-10: a save in the editor must reach the site with no extra work and break nothing).
+// base = the data this browser's copy started from, mine = this browser's copy, theirs = the data now on the site/GitHub.
+// Whatever was changed here wins; everything else (e.g. new art or rules added to the game since) comes from theirs.
+let BASE = null, BASE_SHA = '';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+function merge3(b, m, t) {
+  if (same(m, t) || same(m, b)) return clone(t);
+  if (same(t, b)) return clone(m);
+  if (isObj(m) && isObj(t)) { const o = {}; for (const k of new Set([...Object.keys(m), ...Object.keys(t)])) { const v = merge3(isObj(b) ? b[k] : undefined, m[k], t[k]); if (v !== undefined) o[k] = v; } return o; }
+  return clone(m);
+}
+async function setBase(d, sha) { BASE = clone(d); BASE_SHA = sha; await idbPut('kv', 'base', JSON.stringify({ d: BASE, sha })); }
 
 /* ---------- navigation ---------- */
 const TABS = [
@@ -142,6 +155,24 @@ function nav() { $('nav').innerHTML = TABS.map(([k, n]) => k === 'g' ? `<div cla
 $('nav').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; go(b.dataset.t); };
 function go(t) { if (tab === 'preview' && t !== 'preview') stopPreview(); tab = t; try { localStorage.setItem('tne-tab', t); } catch (e) {} nav(); show(); }
 function show() { $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version || ''); const m = $('main'); m.innerHTML = ''; (VIEWS[tab] || VIEWS.cards)(m); }
+// one button for everything (Farshad 2026-12-10): check, merge with the site, send to GitHub; Liara rebuilds the site by itself
+let PUBBING = false;
+async function saveAndPublish() {
+  if (PUBBING) return; clearTimeout(saveT); await saveNow();
+  if (!GH.token) { go('build'); setTimeout(() => { const e = $('pub'); if (e) e.textContent = 'یک بار توکن گیت‌هاب را اینجا بنویس؛ بعد از آن «ذخیره و انتشار» بالای صفحه همه‌چیز را خودش انجام می‌دهد.'; const t = $('gh-t'); if (t) t.focus(); }, 50); return; }
+  PUBBING = true; const b = $('b-save'); b.disabled = true;
+  try {
+    status('بررسی داده‌ها و یک بازی کامل با ربات…');
+    await new Promise(r => setTimeout(r, 30)); const E = check();
+    if (E.length && !confirm('بررسی ' + fa(E.length) + ' مشکل پیدا کرد:\n\n' + E.slice(0, 8).join('\n') + '\n\nباز هم منتشر شود؟')) { status('منتشر نشد؛ مشکل‌ها را در «ساخت و انتشار» ببین', true); return; }
+    const sha = await publish(t => status(t));
+    $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version);
+    status(sha ? 'منتشر شد (نسخهٔ ' + fa(W.meta.version) + '). حدود ۳ دقیقهٔ دیگر روی سایت بازی است.' : 'سایت همین نسخه را دارد؛ چیزی برای انتشار نبود.');
+  } catch (e) { status('انتشار نشد: ' + (e.message || e) + (/401|403/.test(e.message || '') ? ' (توکن گیت‌هاب را در «ساخت و انتشار» بررسی کن)' : ''), true); }
+  finally { PUBBING = false; b.disabled = false; }
+}
+$('b-save').onclick = saveAndPublish;
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveAndPublish(); } });
 $('b-theme').onclick = () => { const r = document.documentElement, cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); r.dataset.theme = cur === 'light' ? 'dark' : 'light'; try { localStorage.setItem('tne-theme', r.dataset.theme); } catch (e) {} };
 try { const th = localStorage.getItem('tne-theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 
@@ -386,6 +417,7 @@ VIEWS.tiles = m => {
 };
 
 /* ---------- graphics ---------- */
+const VFXN = { 'vfx/chest_open.webm': 'باز شدن صندوقچه', 'vfx/day_night.webm': 'رسیدن شب', 'vfx/demon_emerge.webm': 'رخنه: بیرون آمدن اهریمن', 'vfx/die_glow_ring.webm': 'ارتقای برد شخصی', 'vfx/fame_laurel.webm': 'پیروزی بر اهریمن', 'vfx/intro_mist.webm': 'شروع بازی', 'vfx/mist_edges_loop.webm': 'مه لبه‌های صفحهٔ سیاه‌چال (حلقه)', 'vfx/mist_wipe.webm': 'شروع نبرد جادوگران', 'vfx/teleport.webm': 'رفتن با پرتال', 'vfx/vfx_battle_clash.webm': 'شروع نبرد با اهریمن', 'vfx/vfx_burst_balance.webm': 'برندهٔ راند: تعادل', 'vfx/vfx_burst_light.webm': 'برندهٔ راند: نور و نوآموز', 'vfx/vfx_burst_shadow.webm': 'برندهٔ راند: سایه', 'vfx/vfx_buy_gold.webm': 'خرید کارت آکادمی', 'vfx/vfx_card_arrive_frame.webm': 'استخدام جادوگر', 'vfx/vfx_card_burn_embers.webm': 'سوختن کارت آکادمی در پایان شب', 'vfx/vfx_card_flip_burst.webm': 'رو شدن کارت‌های نبرد', 'vfx/vfx_card_play_trail.webm': 'بازی کردن کارت', 'vfx/vfx_defeat_shatter.webm': 'شکست از اهریمن', 'vfx/victory_fireworks.webm': 'پایان بازی', 'vfx/victory_rays.webm': 'پایان نبرد جادوگران', 'vfx/wound_slash.webm': 'گرفتن زخم' };
 function slotsFor() {
   const S = [];
   S.push(['پس‌زمینه‌ها و فونت‌ها', [['bg', 'monitor', 'پس‌زمینهٔ مانیتور', 'image', '۱۹۲۰×۱۰۸۰'], ['bg', 'phone', 'پس‌زمینهٔ گوشی', 'image', '۳۹۰×۸۴۴'], ['fonts', 'body', 'فونت متن (جای وزیرمتن)', 'font'], ['fonts', 'title', 'فونت تیتر (جای لاله‌زار)', 'font'], ['app', 'icon', 'آیکون برنامه (ویندوز و اندروید)', 'image', 'مربع، دست‌کم ۵۱۲×۵۱۲']]]);
@@ -395,9 +427,16 @@ function slotsFor() {
   S.push(['صداها', [['tap', 'زدن دکمه'], ['swipe', 'ورق زدن کارت‌ها'], ['play', 'پرتاب کارت از گوشی'], ['card', 'نشستن کارت روی مانیتور'], ['dice', 'انداختن تاس'], ['buy', 'خرید کارت آکادمی'], ['hire', 'استخدام جادوگر'], ['gob', 'حمله به گوبلین'], ['upgrade', 'ارتقای برد شخصی'], ['step', 'حرکت مهره'], ['tile', 'گذاشتن تایل'], ['chest', 'باز کردن صندوقچه'], ['fight', 'شروع نبرد با اهریمن'], ['fightWin', 'پیروزی بر اهریمن'], ['fightLose', 'شکست از اهریمن'], ['wound', 'گرفتن زخم'], ['demon', 'حرکت اهریمن در شب'], ['breach', 'رخنه'], ['nightTick', 'تیک اقدام شب'], ['turn', 'شروع نوبت'], ['round', 'نتیجهٔ راند نبرد جادوگران'], ['fanfare', 'پایان نبرد جادوگران'], ['win', 'پایان بازی'], ['clock', 'تیک ساعت در ۱۵ ثانیهٔ آخر'], ['error', 'کار نادرست']].map(([k, n]) => ['sounds', k, n, 'audio', 'mp3، ogg یا wav کوتاه'])]);
   S.push(['مهره‌ها و توکن‌های سیاه‌چال', W.rules.houses.map(h => ['pieces', 'fig_' + h.id, 'مهرهٔ جادوگر ' + (h.name || h.id), 'image', 'مربع، پس‌زمینهٔ شفاف']).concat([1, 2, 3].map(l => ['pieces', 'dem' + l, 'توکن اهریمن ' + ['زرد', 'نارنجی', 'قرمز'][l - 1], 'image', 'مربع، پس‌زمینهٔ شفاف']), [['pieces', 'chest', 'صندوقچه', 'image', 'مربع، پس‌زمینهٔ شفاف']])]);
   S.push(['کارت‌های آکادمی', Object.values(W.cards).map(c => ['cards', c.id, c.name + ' ' + (c.code || ''), 'image', '۱۳۸×۲۰۶ یا بزرگ‌تر با همین نسبت'])]);
-  S.push(['جادوگران', Object.values(W.wizards).map(w => ['wizards', w.id, 'جادوگر ' + w.id, 'image'])]);
+  // the current wizard cards and their loops (Farshad 2026-12-10: every graphic Claude made can be replaced here)
+  const wids = [...new Set([...Object.keys(W.wizards), ...Object.keys(W.art.wcards || {}), ...Object.keys(W.art.wanim || {})])].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  S.push(['کارت‌های جادوگر', wids.map(id => ['wcards', id, 'جادوگر ' + id, 'image', 'کارت کامل بدون عدد و متن، ۹۰۰×۱۳۳۷'])]);
+  S.push(['انیمیشن کارت‌های جادوگر (وقتی کارت در نبرد بازی می‌شود)', wids.map(id => ['wanim', id, 'جادوگر ' + id, 'video', 'webm حلقه‌ای، هم‌اندازهٔ کارت'])]);
+  S.push(['جادوگران (طرح قدیمی؛ فقط وقتی کارت تازه نباشد)', Object.values(W.wizards).map(w => ['wizards', w.id, 'جادوگر ' + w.id, 'image'])]);
   S.push(['کارت‌های اهریمن', W.demons.map((d, i) => ['demons', String(i), 'اهریمن ' + fa(i + 1), 'image'])]);
   S.push(['تایل‌های سیاه‌چال', W.tiles.map((t, i) => ['tiles', String(i), (i ? 'تایل ' + fa(i) : 'دروازه') + (t.name ? ' – ' + t.name : ''), 'image', 'مربع، بدون حاشیهٔ برش'])]);
+  // graphics the game uses at fixed file names: a new file replaces the old one under the same name
+  const FG = [['vfx', 'افکت‌های ویدیویی مانیتور', 'webm با پس‌زمینهٔ کاملاً سیاه'], ['entry', 'صفحهٔ ورود (ایجاد اتاق / ورود به اتاق)', ''], ['ui', 'پس‌زمینه‌ها، سکوها و قاب‌های صفحه‌ها', 'هم‌اندازهٔ تصویر فعلی'], ['tex', 'بافت سیاه‌چال، مهره‌ها و توکن‌های روی نقشه', 'هم‌اندازهٔ تصویر فعلی'], ['dice', 'تاس‌ها و انیمیشن انداختن تاس', ''], ['chal', 'توکن‌های چالش', ''], ['items', 'وسایل جادویی', ''], ['wands', 'چوب‌دستی‌ها', ''], ['icons', 'آیکون‌های دیگر', '']];
+  for (const [d, g, hint] of FG) { const L = ((W.art.files || {})[d] || []); if (L.length) S.push([g, L.map(f => ['@f', f, VFXN[f] || f.split('/').pop().replace(/\.[^.]+$/, ''), /\.(webm|mp4)$/.test(f) ? 'video' : 'image', hint])]); }
   return S;
 }
 VIEWS.art = m => {
@@ -407,15 +446,24 @@ VIEWS.art = m => {
   m.querySelectorAll('[data-mode]').forEach(s => { s.value = W.art.mode[s.dataset.mode] || 'full'; s.onchange = () => { W.art.mode[s.dataset.mode] = s.value; dirty(); }; });
   const list = $('art-list');
   const draw = () => { const q = $('art-q').value.trim();
-    list.innerHTML = slotsFor().map(([g, items]) => { const its = items.filter(it => !q || (it[2] + it[1]).includes(q)); if (!its.length) return ''; const done = its.filter(([c, k]) => (W.art[c] || {})[k]).length;
-      return `<details ${q || g === 'پس‌زمینه‌ها و فونت‌ها' ? 'open' : ''} style="margin-bottom:10px"><summary><b>${g}</b> <span class="mut">${fa(done)} از ${fa(its.length)}</span></summary><div class="slots" style="margin-top:8px">${its.map(([c, k, n, ty, hint]) => { const p = (W.art[c] || {})[k], f = p && (FILES[p] || (SITE_ART ? { url: artMap()[p] } : null));
-        return `<div class="slot ${p ? 'has' : ''}" data-c="${c}" data-k="${esc(k)}" data-ty="${ty}">${p ? '<button class="x" data-x title="حذف">×</button>' : ''}<div class="pv">${f ? (ty === 'font' || ty === 'audio' ? `<span>${esc(p.split('/').pop())}</span>` : `<img src="${f.url}">`) : `<span>${ty === 'font' ? 'فایل فونت' : ty === 'audio' ? 'صدای پیش‌فرض برنامه' : 'بدون تصویر'}</span>`}</div><b>${esc(n)}</b>${hint ? `<span class="tag">${hint}</span>` : ''}</div>`; }).join('')}</div></details>`; }).join(''); };
+    list.innerHTML = slotsFor().map(([g, items]) => { const its = items.filter(it => !q || (it[2] + it[1]).includes(q)); if (!its.length) return ''; const done = its.filter(([c, k]) => c === '@f' ? FILES[k] : (W.art[c] || {})[k]).length;
+      const fixed = its[0][0] === '@f';
+      return `<details ${q || g === 'پس‌زمینه‌ها و فونت‌ها' ? 'open' : ''} style="margin-bottom:10px"><summary><b>${g}</b> <span class="mut">${fixed ? fa(its.length) + ' فایل' + (done ? '، ' + fa(done) + ' عوض‌شده' : '') : fa(done) + ' از ' + fa(its.length)}</span></summary><div class="slots" style="margin-top:8px">${its.map(([c, k, n, ty, hint]) => { const fx = c === '@f', p = fx ? k : (W.art[c] || {})[k], f = p && (FILES[p] || (SITE_ART ? { url: artMap()[p] } : null)), has = fx ? !!FILES[k] : !!p;
+        return `<div class="slot ${has ? 'has' : ''}" data-c="${c}" data-k="${esc(k)}" data-ty="${ty}">${has ? `<button class="x" data-x title="${fx ? 'برگشت به نسخهٔ سایت' : 'حذف'}">×</button>` : ''}<div class="pv">${f ? (ty === 'font' || ty === 'audio' ? `<span>${esc(p.split('/').pop())}</span>` : ty === 'video' ? `<video src="${f.url}" muted loop autoplay playsinline preload="metadata" style="max-width:100%;max-height:100%"></video>` : `<img src="${f.url}" loading="lazy">`) : `<span>${ty === 'font' ? 'فایل فونت' : ty === 'audio' ? 'صدای پیش‌فرض برنامه' : 'بدون تصویر'}</span>`}</div><b>${esc(n)}</b>${hint ? `<span class="tag">${hint}</span>` : ''}</div>`; }).join('')}</div></details>`; }).join(''); };
   $('art-q').oninput = draw;
   let target = null;
   const take = async (slot, file) => {
     const c = slot.dataset.c, k = slot.dataset.k, ty = slot.dataset.ty;
     if (ty === 'image' && !/^image\//.test(file.type)) return status('این فایل تصویر نیست', true);
     if (ty === 'audio' && !/^audio\//.test(file.type)) return status('این فایل صدا نیست', true);
+    if (ty === 'video' && !/^video\/(webm|mp4)$/.test(file.type)) return status('ویدیو باید webm یا mp4 باشد', true);
+    if (c === '@f') {   // fixed file name: the new file is stored under the same name (images converted to its format)
+      const ext0 = k.split('.').pop().toLowerCase(); let blob = file;
+      if (ty === 'video') { if (!file.name.toLowerCase().endsWith('.' + ext0)) return status('این ویدیو باید ' + ext0 + ' باشد', true); }
+      else { try { const bm = await createImageBitmap(file); const cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0);
+        blob = await new Promise(ok => cv.toBlob(ok, mimeOf(k), .92)); bm.close && bm.close(); if (!blob) throw new Error('x'); } catch (e) { return status('تبدیل تصویر ممکن نشد', true); } }
+      await putFile(k, blob); dirty('«' + file.name + '» جای ' + k + ' گذاشته شد'); draw(); return;
+    }
     if (ty === 'font' && !/\.(woff2?|ttf|otf)$/i.test(file.name)) return status('فایل فونت باید woff2، ttf یا otf باشد', true);
     const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.png'])[0].toLowerCase();
     const old = (W.art[c] || {})[k]; if (old) await delFile(old);
@@ -425,8 +473,9 @@ VIEWS.art = m => {
     await putFile(p, file); W.art[c] = W.art[c] || {}; W.art[c][k] = p; dirty('«' + file.name + '» گذاشته شد'); draw();
   };
   list.onclick = async e => { const s = e.target.closest('.slot'); if (!s) return;
+    if (e.target.dataset.x != null && s.dataset.c === '@f') { await delFile(s.dataset.k); dirty('به نسخهٔ سایت برگشت'); draw(); return; }
     if (e.target.dataset.x != null) { const p = W.art[s.dataset.c][s.dataset.k]; delete W.art[s.dataset.c][s.dataset.k]; if (W.art.dims && !artRefs().has(p)) delete W.art.dims[p]; if (!artRefs().has(p)) await delFile(p); dirty(); draw(); return; }
-    target = s; const f = $('f-up'); f.accept = s.dataset.ty === 'font' ? '.woff2,.woff,.ttf,.otf' : s.dataset.ty === 'audio' ? 'audio/*' : 'image/*'; f.click(); };
+    target = s; const f = $('f-up'); f.accept = s.dataset.ty === 'font' ? '.woff2,.woff,.ttf,.otf' : s.dataset.ty === 'audio' ? 'audio/*' : s.dataset.ty === 'video' ? 'video/webm,video/mp4' : 'image/*'; f.click(); };
   $('f-up').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && target) take(target, f); };
   list.ondragover = e => { const s = e.target.closest('.slot'); if (s) { e.preventDefault(); s.classList.add('drag'); } };
   list.ondragleave = e => { const s = e.target.closest('.slot'); if (s) s.classList.remove('drag'); };
@@ -479,37 +528,21 @@ function pageHtml(kind, extraHead) {
   h = h.replace(/<script data-online[^>]*>[\s\S]*?<\/script>/g, '');   // online-only parts (network, room engine): the preview runs the room itself
   h = h.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, f) => f === 'custom.css' ? `<style>${TX.customCss(W, p => A[p] || '')}</style>` : `<style>${inlineCss('www/' + f).replace(/url\(["']?art\/([^"')]+)["']?\)/g, (m, q) => A[q] ? `url("${A[q]}")` : m)}</style>`);
   h = h.replace(/<script src="\/?shared\/data.js"><\/script>/, `<script>window.DATA=${JSON.stringify(D).replace(/</g, '\\u003c')};window.ARTMAP=${JSON.stringify(A)};window.SPRITE=${JSON.stringify(SRC['www/sprite.svg.html'])};<\/script>`);
-  h = h.replace(/<script src="([^"/][^"]*)"><\/script>/g, (m, f) => `<script>${srcT('www/' + f).replace(/<\/script/g, '<\\/script')}<\/script>`);
+  const texOv = Object.keys(FILES).filter(p => /^tex\//.test(p)).map(p => `TEX[${JSON.stringify(p.slice(4).replace(/\.[^.]+$/, ''))}]=${JSON.stringify(FILES[p].url)};`).join('');   // textures replaced in the editor
+  h = h.replace(/<script src="([^"/][^"]*)"><\/script>/g, (m, f) => `<script>${srcT('www/' + f).replace(/<\/script/g, '<\\/script')}${f === 'dtex.js' ? '\n' + texOv : ''}<\/script>`);
   return h;
 }
 function hostHtml() {
   const D = gameData();
-  const js = ['shared/wbattle.js', 'shared/engine.js', 'shared/dungeon.js', 'shared/battle.js', 'shared/room.js'].map(f => `<script>${srcT(f).replace(/<\/script/g, '<\\/script')}<\/script>`).join('');
-  const bot = SRC['test/bot.js'].replace(/^const \{ D, Game, Dun, WB \} = require\('\.\.\/shared\/index\.js'\);/m, '').replace(/if \(require\.main === module\) \{[\s\S]*$/, '');
+  const js = ['shared/wbattle.js', 'shared/engine.js', 'shared/dungeon.js', 'shared/battle.js', 'shared/room.js', 'shared/bot.js'].map(f => `<script>${srcT(f).replace(/<\/script/g, '<\\/script')}<\/script>`).join('');
   return `<!doctype html><meta charset="utf-8"><script>window.DATA=${JSON.stringify(D).replace(/</g, '\\u003c')};window.CARD=DATA.wizards;window.RULES=DATA.wrules;<\/script>${js}<script>Game.use(Dun, WB);
 const SAVE={v:null};window.ROOM=Room({D:DATA,Game,Dun,WB},{save(o){SAVE.v=JSON.parse(JSON.stringify(o))},load(){return SAVE.v},discard(){SAVE.v=null},ips:()=>['192.168.137.1'],qr:()=>({'192.168.137.1':{url:'http://192.168.137.1:47130/p',svg:'<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/><text x="5" y="6" font-size="2" text-anchor="middle">پیش‌نمایش</text></svg>'}}),version:${JSON.stringify(W.meta.version)},port:47130});
 var D = DATA;
-${bot.replace(/<\/script/g, '<\\/script')}
-window.botStep=botStep;window.NO_BOT_DICE=true;
+const BOTS=makeBots(D,Game,Dun);
+window.NO_BOT_DICE=true;
+window.botStep=function(G,r){return BOTS.botStep(G,r,window.NO_BOT_DICE);};
 // single-player test (Farshad 2026-12-10): the robot plays only its own player; the human's prompts, turns and dice wait for the human
-window.botFor=function(G,r,id){
-  if(!G||G.phase==='end')return 'idle';
-  const nd=window.NO_BOT_DICE; window.NO_BOT_DICE=false;
-  try{
-    if(G.prompts.length){ const q=G.prompts.find(x=>x.to===id); if(!q)return 'idle';
-      let v; if(q.many){const n=Math.min(q.many,q.opts.length);const os=q.opts.slice().sort(()=>r()-.5).slice(0,q.min===0?Math.floor(r()*(n+1)):n);v=os.map(o=>o.v);} else v=q.opts[Math.floor(r()*q.opts.length)].v;
-      const e=Game.act(G,q.to,{t:'answer',id:q.id,v}); return e?'idle':'acted'; }
-    if(G.phase==='battle'){ const B=G.battle, p=G.players[id];
-      if(B.phase==='prep'&&!B.ready[id]){const rm=p.wiz.map((_,i)=>i).filter(()=>r()<.15&&p.wiz.length>7);Game.act(G,id,{t:'b_prep',remove:rm});return 'acted';}
-      if(B.phase==='pick'&&B.picked[id]===undefined){const h=B.hand[id];Game.act(G,id,{t:'b_pick',i:h.length?Math.floor(r()*h.length):null});return 'acted';}
-      if(B.phase==='r6'&&B.shower===id){Game.act(G,id,{t:'b_show'});return 'acted';}
-      if(B.phase==='done'&&!(B.ack&&B.ack[id])){Game.act(G,id,{t:'b_next'});return 'acted';}
-      return 'idle'; }
-    if(G.phase!=='turn'||G.nightQ)return 'idle';
-    if(Game.curP(G).id!==id)return 'idle';
-    botStep(G,r); return 'acted';
-  } finally { window.NO_BOT_DICE=nd; }
-};<\/script>`;
+window.botFor=BOTS.botFor;<\/script>`;
 }
 function stopPreview() { if (PV && PV.timer) clearInterval(PV.timer); if (PV && PV.botT) clearInterval(PV.botT); if (PV && PV.saveT) clearInterval(PV.saveT); PV = null; window.__ROOM__ = null; }
 // monitor iframe (1920x1080) scaled to the width of its box
@@ -699,12 +732,22 @@ async function ghApi(path, opt = {}) {
 }
 const b64 = async blob => { const buf = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s); };
 async function gitSha(blob) { const buf = new Uint8Array(await blob.arrayBuffer()); const head = new TextEncoder().encode('blob ' + buf.length + '\0'); const all = new Uint8Array(head.length + buf.length); all.set(head); all.set(buf, head.length); const h = await crypto.subtle.digest('SHA-1', all); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const stripUi = d => { const o = clone(d || {}); delete o._cardRows; delete o._wizRows; if (o.meta) delete o.meta.version; return o; };
 function gameJson() { const d = clone(W); delete d._cardRows; delete d._wizRows; return JSON.stringify(d, null, 1) + '\n'; }
 async function publish(log) {
   const ref = await ghApi('/git/ref/heads/' + GH.branch); const head = ref.object.sha;
   const commit = await ghApi('/git/commits/' + head);
   const tree = await ghApi('/git/trees/' + commit.tree.sha + '?recursive=1');
   const remote = {}; for (const t of tree.tree) if (t.type === 'blob') remote[t.path] = t.sha;
+  // the site changed since this copy was made (a new game build, or another browser): merge it in first
+  if (remote['data/game.json'] && remote['data/game.json'] !== BASE_SHA) {
+    log('ادغام با آخرین نسخهٔ سایت…');
+    const tb = await ghApi('/git/blobs/' + remote['data/game.json']);
+    const theirs = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tb.content.replace(/\n/g, '')), c => c.charCodeAt(0))));
+    W = merge3(BASE, W, theirs); norm(); await setBase(theirs, remote['data/game.json']); await saveNow();
+  }
+  // every publish raises the last number of the version, so the new version is visible on the game screens
+  if (!same(stripUi(W), stripUi(BASE))) { const v = String(W.meta.version || '1.0.0').split('.'); while (v.length < 3) v.push('0'); v[2] = String((+v[2] || 0) + 1); W.meta.version = v.join('.'); }
   const want = { 'data/game.json': new Blob([gameJson()], { type: 'application/json' }) };
   for (const p of artRefs()) if (FILES[p]) want['data/art/' + p] = FILES[p].blob;
   const entries = [];
@@ -715,17 +758,19 @@ async function publish(log) {
     const b = await ghApi('/git/blobs', { method: 'POST', body: JSON.stringify({ content: await b64(want[path]), encoding: 'base64' }) });
     entries.push({ path, mode: '100644', type: 'blob', sha: b.sha });
   }
-  const known = new Set([...artRefsOf(DEFAULT.art), ...artRefsOf(BASE_ART)].map(p => 'data/art/' + p));
+  const known = new Set([...artRefsOf(DEFAULT.art), ...artRefsOf(BASE_ART), ...artRefsOf(BASE && BASE.art)].map(p => 'data/art/' + p));
   const used = artRefs();
   for (const path in remote) if (path.startsWith('data/art/') && !used.has(path.slice(9)) && known.has(path)) entries.push({ path, mode: '100644', type: 'blob', sha: null });
-  if (!entries.length) return null;
+  if (!entries.length) { await setBase(JSON.parse(gameJson()), await gitSha(want['data/game.json'])); return null; }
   const nt = await ghApi('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: commit.tree.sha, tree: entries }) });
   const nc = await ghApi('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'ویرایشگر: نسخهٔ ' + W.meta.version, tree: nt.sha, parents: [head] }) });
   await ghApi('/git/refs/heads/' + GH.branch, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) });
+  await setBase(JSON.parse(gameJson()), await gitSha(want['data/game.json'])); await saveNow();
   return nc.sha;
 }
+let LOADED_SHA = '';
 async function loadFromGitHub(log) {
-  const meta = await ghApi('/contents/data/game.json?ref=' + GH.branch);
+  const meta = await ghApi('/contents/data/game.json?ref=' + GH.branch); LOADED_SHA = meta.sha;
   const txt = new TextDecoder().decode(Uint8Array.from(atob(meta.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
   const d = JSON.parse(txt);
   const ref = await ghApi('/git/ref/heads/' + GH.branch); const commit = await ghApi('/git/commits/' + ref.object.sha);
@@ -738,7 +783,7 @@ async function loadFromGitHub(log) {
   }
   return d;
 }
-const mimeOf = p => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' }[p.split('.').pop().toLowerCase()] || 'application/octet-stream');
+const mimeOf = p => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', webm: 'video/webm', mp4: 'video/mp4' }[p.split('.').pop().toLowerCase()] || 'application/octet-stream');
 async function exportZip() {
   if (!window.JSZip) return status('ساختن zip به اینترنت نیاز دارد (کتابخانهٔ JSZip بار نشد)', true);
   const z = new JSZip(); z.file('data/game.json', gameJson());
@@ -783,7 +828,7 @@ VIEWS.build = m => {
     finally { $('b-pub').disabled = false; }
   };
   $('b-load').onclick = async () => { if (!GH.token) return $('pub').textContent = 'اول توکن گیت‌هاب را بنویس.'; if (!confirm('داده‌های این مرورگر با نسخهٔ گیت‌هاب جایگزین شود؟')) return;
-    try { W = await loadFromGitHub(t => $('pub').textContent = t); BASE_ART = clone(W.art); norm(); await saveNow(); $('pub').textContent = 'نسخهٔ ' + W.meta.version + ' از گیت‌هاب بار شد.'; $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version); } catch (e) { $('pub').textContent = e.message; } };
+    try { W = await loadFromGitHub(t => $('pub').textContent = t); BASE_ART = clone(W.art); await setBase(W, LOADED_SHA); norm(); await saveNow(); $('pub').textContent = 'نسخهٔ ' + W.meta.version + ' از گیت‌هاب بار شد.'; $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version); } catch (e) { $('pub').textContent = e.message; } };
   $('b-zip').onclick = exportZip; $('b-open').onclick = () => $('f-open').click();
   $('b-reset').onclick = async () => { if (!confirm('همهٔ تغییرهای این مرورگر پاک شود و داده‌های اصلی برگردد؟ (فایل‌های گرافیک هم پاک می‌شوند)')) return; W = clone(DEFAULT); for (const p of Object.keys(FILES)) await delFile(p); await saveNow(); show(); };
 };
@@ -799,10 +844,17 @@ function norm() {
 (async () => {
   await idbOpen();
   const s = await idbGet('kv', 'game'); if (s) { try { W = JSON.parse(s); } catch (e) {} }
+  let bs = null; try { bs = JSON.parse(await idbGet('kv', 'base') || 'null'); } catch (e) {}
+  let merged = false;
+  if (s && (!bs || bs.sha !== DEFAULT_SHA)) {
+    // the game on the site is newer than this browser's copy: take its new parts, keep the edits made here
+    const before = JSON.stringify(W); W = merge3(bs ? bs.d : undefined, W, DEFAULT); merged = before !== JSON.stringify(W);
+    await setBase(DEFAULT, DEFAULT_SHA); await idbPut('kv', 'game', JSON.stringify(W));
+  } else if (bs) { BASE = bs.d; BASE_SHA = bs.sha; } else await setBase(DEFAULT, DEFAULT_SHA);
   const g = await idbGet('kv', 'gh'); if (g) GH = Object.assign(GH, g);
   for (const k of await idbKeys('art')) { const b = await idbGet('art', k); if (b) FILES[k] = { blob: b, url: URL.createObjectURL(b) }; }
   norm(); nav(); show();
-  status(idb ? (s ? 'کار قبلی از همین مرورگر باز شد' : 'داده‌های اصلی بازی باز شد') : 'این مرورگر اجازهٔ ذخیره نمی‌دهد؛ پیش از بستن صفحه zip بگیر', !idb);
+  status(idb ? (merged ? 'کار قبلی باز شد و تازه‌های سایت (گرافیک‌ها و تغییرهای بازی) در آن ادغام شد' : s ? 'کار قبلی از همین مرورگر باز شد' : 'داده‌های اصلی بازی باز شد') : 'این مرورگر اجازهٔ ذخیره نمی‌دهد؛ پیش از بستن صفحه zip بگیر', !idb);
 })();
 </script>
 </body></html>

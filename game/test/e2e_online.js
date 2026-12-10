@@ -29,8 +29,7 @@ const OUT = process.env.OUT || '/tmp/e2e_online', N = +(process.env.N || 3), SEE
   await phones[0].click('[data-do=start]');
   await mon.waitForFunction(() => window.__ROOM.G, null, { timeout: 15000 });
   // the bot runs inside the monitor page (where the game lives)
-  const botSrc = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').replace(/^const \{ D, Game, Dun, WB \} = require\([^)]*\);/m, 'const D = DATA;').replace(/if \(require\.main === module\)[\s\S]*$/, '').replace(/module\.exports[^\n]*/g, '');
-  await mon.addScriptTag({ content: botSrc + `\nwindow.__bot = botStep;` });
+  await mon.evaluate(() => { const B = makeBots(DATA, Game, Dun); window.__bot = (G, r) => B.botStep(G, r, false); });
   await mon.evaluate(seed => { let s = seed; window.__r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }, SEED);
   const shot = {};
   let steps = 0, info;

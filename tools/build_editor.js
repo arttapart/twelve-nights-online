@@ -10,13 +10,12 @@ const DEFAULT = JSON.parse(rd('data/game.json'));
 // game sources used by the preview
 const SRC = {};
 for (const f of fs.readdirSync(path.join(GAME, 'www'))) if (/\.(js|css|html)$/.test(f)) SRC['www/' + f] = rd('game/www/' + f);
-for (const f of ['engine.js', 'dungeon.js', 'battle.js', 'wbattle.js', 'room.js']) SRC['shared/' + f] = rd('game/shared/' + f);
-SRC['test/bot.js'] = rd('game/test/bot.js');
+for (const f of ['engine.js', 'dungeon.js', 'battle.js', 'wbattle.js', 'room.js', 'bot.js']) SRC['shared/' + f] = rd('game/shared/' + f);
 const FONTS = {};
 for (const f of fs.readdirSync(path.join(GAME, 'www', 'fonts'))) FONTS[f] = fs.readFileSync(path.join(GAME, 'www', 'fonts', f)).toString('base64');
 // texts the player sees (all Persian string pieces in the game code)
 const tx = new Map();
-for (const f of Object.keys(SRC).filter(f => /\.js$/.test(f) && f !== 'test/bot.js')) for (const { t } of T.extract(SRC[f])) {
+for (const f of Object.keys(SRC).filter(f => /\.js$/.test(f) && f !== 'shared/bot.js')) for (const { t } of T.extract(SRC[f])) {
   if (/^[۰-۹\s٫.,:+\-–×/()]*$/.test(t)) continue;
   if (!tx.has(t)) tx.set(t, new Set()); tx.get(t).add(f);
 }
@@ -51,12 +50,13 @@ let te = rd('editor/tile_editor_src.html');
 te = te.replace('/*__FONTFACE__*/', edFont).replace('__TILES__', JSON.stringify(DEFAULT.tiles)).replace('__NOTES__', JSON.stringify(DEFAULT.tileNotes || [])).replace('__ICONS__', rd('editor/tile_icons.json')).replace('__FONTCSS__', JSON.stringify(edFont));
 const J = o => JSON.stringify(o).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 let h = rd('editor/template.html');
-const inject = `const DEFAULT=${J(DEFAULT)};\nconst SRC=${J(SRC)};\nconst FONTS=${J(FONTS)};\nconst TEXTS=${J(TEXTS)};\nconst COLORS=${J(COLORS)};\nconst FX=${J(FX)};\nconst WEFF=${J(WEFF)};\nconst BFEFF=${J(BFEFF)};\nconst ICONS=${J(ICONS)};\nconst TILE_EDITOR=${J(te)};\n`;
+const DEFAULT_SHA = require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + fs.statSync(path.join(ROOT, 'data/game.json')).size + '\0'), fs.readFileSync(path.join(ROOT, 'data/game.json'))])).digest('hex');
+const inject = `const DEFAULT=${J(DEFAULT)};\nconst DEFAULT_SHA=${J(DEFAULT_SHA)};\nconst SRC=${J(SRC)};\nconst FONTS=${J(FONTS)};\nconst TEXTS=${J(TEXTS)};\nconst COLORS=${J(COLORS)};\nconst FX=${J(FX)};\nconst WEFF=${J(WEFF)};\nconst BFEFF=${J(BFEFF)};\nconst ICONS=${J(ICONS)};\nconst TILE_EDITOR=${J(te)};\n`;
 h = h.replace('/*__FONTFACE__*/', () => edFont).replace('/*__INJECT__*/', () => inject).replace('/*__TX__*/', () => rd('tools/transform.js')).replace('/*__JSZIP__*/', () => rd('editor/jszip.min.js').replace(/<\/script/gi, '<\\/script'));
 fs.writeFileSync(path.join(ED, 'index.html'), h);
 console.log('editor/index.html', (h.length / 1024 / 1024).toFixed(2), 'MB;', TEXTS.length, 'texts,', COLORS.length, 'colours,', FX.length, 'effects,', Object.keys(WEFF).length, 'wizard codes');
 // preview-only page: the same file, opened on the live preview with the editor menu hidden
-const css = '<style>nav{display:none!important}#app{grid-template-columns:1fr!important}#pv-mon{width:100%!important;max-width:1600px}.phf{width:293px!important;height:633px!important}.phf iframe{transform:scale(.75)!important}#pv-ph{display:flex;flex-wrap:wrap;gap:14px}</style>';
+const css = '<style>#b-save{display:none!important}nav{display:none!important}#app{grid-template-columns:1fr!important}#pv-mon{width:100%!important;max-width:1600px}.phf{width:293px!important;height:633px!important}.phf iframe{transform:scale(.75)!important}#pv-ph{display:flex;flex-wrap:wrap;gap:14px}</style>';
 const pv = h.replace("try { tab = localStorage.getItem('tne-tab') || 'cards'; } catch (e) {}", "tab = 'preview';").replace('const PREVIEW_ONLY = false;', 'const PREVIEW_ONLY = true;').replace('<h1>ویرایشگر ۱۲ شب</h1>', '<h1>پیش‌نمایش زندهٔ ۱۲ شب</h1>').replace(/<title>[^<]*<\/title>/, '<title>پیش‌نمایش زندهٔ ۱۲ شب</title>').replace('</head>', css + '</head>');
 fs.writeFileSync(path.join(ED, 'preview.html'), pv);
 console.log('editor/preview.html', (pv.length / 1024 / 1024).toFixed(2), 'MB');

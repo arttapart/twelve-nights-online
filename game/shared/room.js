@@ -5,6 +5,7 @@
 'use strict';
 function Room(mods, env) {
   const { D, Game, Dun, WB } = mods;
+  const BOT = mods.makeBots ? mods.makeBots(D, Game, Dun) : null;   // robots for single-player games (Farshad 2026-12-10)
   let lobby = { players: [], host: null, bf: false, timer: 0, short: false, hp: true };   // timer: seconds per turn, 0 = off   // players: {token, name, house}
   let G = null;
   const lastErr = {};
@@ -39,7 +40,7 @@ function Room(mods, env) {
     v.me = pid;
     return v;
   }
-  function lobbyView() { return { players: lobby.players.map((p, i) => ({ name: p.name, house: p.house, host: p.token === lobby.host, on: !!online[p.token], i })), bf: lobby.bf, timer: lobby.timer, short: lobby.short, hp: lobby.hp, hasSave: !G && !!env.load(), version: env.version }; }
+  function lobbyView() { return { players: lobby.players.map((p, i) => ({ name: p.name, house: p.house, host: p.token === lobby.host, on: !!p.bot || !!online[p.token], bot: !!p.bot, i })), bots: !!BOT, bf: lobby.bf, timer: lobby.timer, short: lobby.short, hp: lobby.hp, hasSave: !G && !!env.load(), version: env.version }; }
   function broadcast() {
     syncUI();
     const base = { ips: env.ips(), port: env.port, version: env.version, ui: UI };
@@ -56,16 +57,21 @@ function Room(mods, env) {
       if (G) { if (lobby.players.some(p => p.token === tok)) { broadcast(); return; } return err(c, 'بازی شروع شده است'); }
       let p = lobby.players.find(x => x.token === tok);
       const used = lobby.players.filter(x => x.token !== tok).map(x => x.house);
-      if (used.includes(m.house)) return err(c, 'این خاندان را کس دیگری برداشته');
-      if (!p) { if (lobby.players.length >= 5) return err(c, 'بازی حداکثر ۵ نفره است'); p = { token: tok }; lobby.players.push(p); if (!lobby.host) lobby.host = tok; }
+      const hb = lobby.players.find(x => x.bot && x.house === m.house);
+      if (hb) { const free = D.rules.houses.map(h => h.id).filter(h => h !== m.house && !lobby.players.some(x => x.house === h)); if (free.length) hb.house = free[0]; }   // a robot gives its house to a person
+      else if (used.includes(m.house)) return err(c, 'این خاندان را کس دیگری برداشته');
+      if (!p) {
+        if (lobby.players.length >= 5) { const bi = lobby.players.map(x => !!x.bot).lastIndexOf(true); if (bi < 0) return err(c, 'بازی حداکثر ۵ نفره است'); lobby.players.splice(bi, 1); }   // a person takes a robot's seat
+        p = { token: tok }; const fb = lobby.players.findIndex(x => x.bot); if (fb >= 0) lobby.players.splice(fb, 0, p); else lobby.players.push(p); if (!lobby.host) lobby.host = tok;
+      }
       p.name = String(m.name || '').trim().slice(0, 14) || ('بازیکن ' + Game.fa(lobby.players.indexOf(p) + 1)); p.house = m.house;
       broadcast(); return;
     }
-    if (m.t === 'leave') { if (G) return; lobby.players = lobby.players.filter(p => p.token !== tok); if (lobby.host === tok) lobby.host = lobby.players[0] ? lobby.players[0].token : null; broadcast(); return; }
+    if (m.t === 'leave') { if (G) return; lobby.players = lobby.players.filter(p => p.token !== tok); if (lobby.host === tok) { const h = lobby.players.find(p => !p.bot); lobby.host = h ? h.token : null; } broadcast(); return; }
     if (m.t === 'opt') { if (tok !== lobby.host || G) return; if ('bf' in m) lobby.bf = !!m.bf; if ('short' in m) lobby.short = !!m.short; if ('hp' in m) lobby.hp = !!m.hp; if ('timer' in m) lobby.timer = Math.max(0, Math.min(3600, m.timer | 0)); broadcast(); return; }
     if (m.t === 'start') {
       if (tok !== lobby.host || G) return;
-      if (lobby.players.length < 2) return err(c, 'دست‌کم ۲ بازیکن لازم است');
+      if (lobby.players.length < 2) return err(c, 'دست‌کم ۲ بازیکن لازم است (یا ربات را از صفحهٔ مشترک اضافه کن)');
       G = Game.newGame({ players: lobby.players.map(p => ({ name: p.name, house: p.house })), bf: lobby.bf, timer: lobby.timer, short: lobby.short, hp: lobby.hp, seed: m.seed });
       save(); broadcast(); return;
     }
@@ -73,8 +79,9 @@ function Room(mods, env) {
       if (tok !== lobby.host || G) return; const s = env.load(); if (!s) return err(c, 'بازی ذخیره‌شده‌ای نیست');
       // seats are matched by order: each phone of the old game must rejoin (the host re-seats by name)
       G = s.G; const old = s.lobby.players; lobby.bf = s.lobby.bf;
-      lobby.players = old.map((p, i) => { const now = lobby.players.find(x => x.name === p.name) || lobby.players[i]; return { token: now ? now.token : p.token, name: p.name, house: p.house }; });
-      lobby.host = lobby.players[0].token; broadcast(); return;
+      const humans = lobby.players.filter(x => !x.bot);
+      lobby.players = old.map((p, i) => { if (p.bot) return Object.assign({}, p); const now = humans.find(x => x.name === p.name) || humans[i]; return { token: now ? now.token : p.token, name: p.name, house: p.house }; });
+      lobby.host = (lobby.players.find(x => !x.bot) || lobby.players[0]).token; broadcast(); return;
     }
     if (m.t === 'newgame') { if (tok !== lobby.host) return; if (G && G.phase !== 'end' && !m.sure) return; G = null; env.discard(); broadcast(); return; }
     if (m.t === 'ui') {
@@ -92,8 +99,29 @@ function Room(mods, env) {
   }
   // timed things (night checklist pacing, turn timer) advance here, about twice a second
   const ticker = setInterval(() => { try { if (G && Game.tick && Game.tick(G, Date.now())) { save(); broadcast(); } } catch (e) { if (typeof console !== 'undefined') console.error(e); } }, 400);
+  // robots: one move about every second, so people can follow them on the shared screen
+  let rs = Date.now() % 2147483647 || 1; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
+  const botTimer = BOT ? setInterval(() => {
+    if (!G || G.phase === 'end') return;
+    for (let id = 0; id < lobby.players.length; id++) if (lobby.players[id].bot) {
+      let a = 'idle'; try { a = BOT.botFor(G, rnd, id); } catch (e) { if (typeof console !== 'undefined') console.error('robot', e); }
+      if (a === 'acted') { save(); broadcast(); return; }
+    }
+  }, 1000) : null;
+  // the shared screen adds or removes robots before the game (0..4, never more than 5 players in all)
+  function setBots(n) {
+    if (G || !BOT) return;
+    const people = lobby.players.filter(p => !p.bot);
+    n = Math.max(0, Math.min(5 - people.length, n | 0));
+    const bots = lobby.players.filter(p => p.bot).slice(0, n);
+    while (bots.length < n) bots.push({ token: 'bot-' + Math.random().toString(36).slice(2, 10), bot: true });
+    lobby.players = people.concat(bots);
+    const freeH = D.rules.houses.map(h => h.id).filter(h => !people.some(p => p.house === h));
+    bots.forEach((b, i) => { b.name = 'ربات ' + Game.fa(i + 1); if (!freeH.includes(b.house) || bots.slice(0, i).some(x => x.house === b.house)) b.house = freeH.find(h => !bots.slice(0, i).some(x => x.house === h)); });
+    broadcast();
+  }
   return {
-    stop() { clearInterval(ticker); },
+    stop() { clearInterval(ticker); if (botTimer) clearInterval(botTimer); }, setBots,
     // a client is {send(obj)}; role and token are set by its 'hello' message
     join(c) { clients.add(c); },
     message(c, m) { handle(c, m); },

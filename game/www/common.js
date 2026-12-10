@@ -259,7 +259,7 @@ function netConnect(role, onState) {
       ips: () => [code], qr: () => ({ [code]: { url, svg, code } }), version: (DATA.meta && DATA.meta.version) || '', port: 0
     };
     NET.host(code, () => {
-      const R = Room({ D: DATA, Game, Dun, WB }, env);
+      const R = Room({ D: DATA, Game, Dun, WB, makeBots: window.makeBots }, env);
       // a reload of the shared screen continues the same game: the saved state is restored at once
       const s = env.load(); if (s && s.G) { R.G = s.G; Object.assign(R.lobby, s.lobby); }
       window.__ROOM = R;   // for tests and troubleshooting in the browser console

@@ -60,16 +60,18 @@ function lobby() {
     const p = L.players[i];
     if (!p) { slots.push(`<div class="slot empty"><span class="dot" style="background:#333"></span>${i < 2 ? 'منتظر گوشی…' : 'جای خالی'}</div>`); continue; }
     const c = (DATA_HOUSES.find(h => h.id === p.house) || {}).color || '#6b6c9a';
-    slots.push(`<div class="slot" style="border-color:${c}"><span class="dot" style="background:${c}"></span>${esc(p.name)}${p.host ? ' <span class="tag">میزبان</span>' : ''}<span class="st ${p.on ? '' : 'wait'}">${p.on ? 'وصل ✓' : 'قطع'}</span></div>`);
+    slots.push(`<div class="slot" style="border-color:${c}"><span class="dot" style="background:${c}"></span>${esc(p.name)}${p.host ? ' <span class="tag">میزبان</span>' : ''}${p.bot ? ' <span class="tag">ربات</span>' : ''}<span class="st ${p.on ? '' : 'wait'}">${p.on ? 'وصل ✓' : 'قطع'}</span></div>`);
   }
-  const n = L.players.length;
+  const n = L.players.length, nb = L.players.filter(p => p.bot).length, people = n - nb;
+  // single player (or fewer people than wanted): the screen that hosts the room adds robots (Farshad 2026-12-10)
+  const botsH = L.bots && window.__ROOM ? `<div class="botsel"><span>بازی با ربات:</span>${[0, 1, 2, 3, 4].map(k => `<button class="btn sm ${k === nb ? '' : 'ghost'} ${people + k > 5 ? 'off' : ''}" data-do="bots${k}" onclick="window.__ROOM&&__ROOM.setBots(${k})">${k ? fa(k) + ' ربات' : 'بدون ربات'}</button>`).join('')}</div>` : '';
   return `<div class="M MX" data-s="a"><div class="body ctr" style="flex-direction:column;gap:26px"><div class="bigt">۱۲ شب</div>
 <div style="display:flex;gap:40px;align-items:stretch">
 <div class="zone ctr" style="padding:22px 30px;gap:12px;width:520px"><div class="sub">کد اتاق</div><div style="font-family:Lalezar,Vazirmatn;font-size:96px;line-height:1;letter-spacing:14px;direction:ltr;color:#2b1a0c;text-shadow:0 1px 0 rgba(255,240,200,.45)">${qr ? esc(qr.code) : '…'}</div>${qr && qr.svg ? `<div class="qr" style="width:300px;height:300px;background:#fff;border-radius:12px;padding:6px">${qr.svg}</div>` : ''}<div class="sub" style="font-size:20px">با دوربین گوشی اسکن کنید</div><div class="sub" style="direction:ltr;font-size:17px;color:#cfc6a0;word-break:break-all">${qr ? esc(qr.url) : ''}</div></div>
-<div class="zone" style="padding:26px 34px;gap:12px;width:640px;justify-content:flex-start"><h3>بازیکنان – ${fa(n)} از ۵</h3>${slots.join('')}
+<div class="zone" style="padding:26px 34px;gap:12px;width:640px;justify-content:flex-start"><h3>بازیکنان – ${fa(n)} از ۵</h3>${slots.join('')}${botsH}
 <div class="chk" style="font-size:22px;margin-top:6px">${n >= 2 ? `${fa(n)} بازیکن – <span class="gold">${fa(L.short && (n === 3 || n === 4) && RU.shortGame ? RU.shortGame.nights : (RU.byPlayers[n] || {}).nights || 12)} شب${L.short && (n === 3 || n === 4) ? ' (بازی کوتاه)' : ''}</span>` : 'دست‌کم ۲ بازیکن لازم است'} – اثرهای میدان نبرد: <span class="gold">${L.bf ? 'روشن' : 'خاموش'}</span>${(RU.houses || []).some(h => h.power && (RU.housePowers || {})[h.power]) ? ` – قدرت خاندان‌ها: <span class="gold">${L.hp !== false ? 'روشن' : 'خاموش'}</span>` : ''}</div>
 ${L.hasSave ? '<div class="banner" style="font-size:20px">یک بازی ذخیره‌شده هست؛ میزبان می‌تواند آن را ادامه دهد.</div>' : ''}
-<div class="banner" style="margin-top:auto;background:rgba(243,207,114,.12);border-color:#f3cf72;color:#ffe7a6;font-size:22px">منتظر «شروع بازی» از گوشی میزبان…</div></div>
+<div class="banner" style="margin-top:auto;background:rgba(243,207,114,.12);border-color:#f3cf72;color:#ffe7a6;font-size:22px">${nb && !people ? 'با گوشی خودت وارد اتاق شو؛ ربات‌ها بقیهٔ جاها را بازی می‌کنند.' : 'منتظر «شروع بازی» از گوشی میزبان…'}</div></div>
 <div class="zone" style="padding:22px 26px;width:470px;gap:10px;font-size:19px;line-height:1.75"><h3 style="font-size:28px">وصل شدن گوشی‌ها</h3>
 <div>۱. گوشی و این صفحه هر دو باید به اینترنت وصل باشند. لازم نیست در یک شبکه یا یک شهر باشید.</div>
 <div>۲. QR را با دوربین گوشی اسکن کنید، یا نشانی سایت را در مرورگر گوشی باز کنید و کد اتاق را بزنید.</div>
@@ -430,7 +432,7 @@ const VFX = (() => {
   const FULL = new Set(['mist_wipe', 'intro_mist', 'victory_fireworks', 'demon_emerge']);
   // screens without blend modes (old smart TVs) would show the clips' black background: no clips there
   const OK = !!(window.CSS && CSS.supports && CSS.supports('mix-blend-mode', 'screen'));
-  let layer = null, seenN = null, ph = null, bLast = 0, bShow = '', ambient = null;
+  let acKey = null, poWas = null, layer = null, seenN = null, ph = null, bLast = 0, bShow = '', ambient = null;
   const lay = () => { if (!layer) { layer = document.createElement('div'); layer.id = 'vfxl'; document.body.appendChild(layer); } return layer; };
   function play(n, delay) {
     if (!ANIM.on || !n || !OK) return;
@@ -444,15 +446,21 @@ const VFX = (() => {
     else if (!on && ambient) { ambient.remove(); ambient = null; }
   }
   // fetch the clips once in the background so the first play does not wait for the network
-  if (OK) setTimeout(() => { for (const n of [...new Set([...Object.values(CUE), ...Object.values(BURST), 'vfx_card_flip_burst', 'day_night', 'mist_wipe', 'intro_mist'])]) { try { fetch(url(n)).catch(() => {}); } catch (e) {} } }, 6000);
+  if (OK) setTimeout(() => { for (const n of [...new Set([...Object.values(CUE), ...Object.values(BURST), 'vfx_card_flip_burst', 'day_night', 'vfx_card_burn_embers', 'teleport', 'mist_wipe', 'intro_mist'])]) { try { fetch(url(n)).catch(() => {}); } catch (e) {} } }, 6000);
   function run(G, k) {
     amb(k === 'dun' || k === 'fight');
     if (!G) return;
     const L = G.sfx || [], B = G.battle;
-    if (seenN == null) { seenN = L.length ? L[L.length - 1].n : 0; ph = G.phase + (B ? 'b' : ''); bLast = B && B.last ? B.last.n : 0; bShow = B && B.shown ? B.round + ':' + Object.keys(B.shown).length : ''; if (G.phase === 'start') play('intro_mist'); return; }
+    if (seenN == null) { seenN = L.length ? L[L.length - 1].n : 0; ph = G.phase + (B ? 'b' : ''); bLast = B && B.last ? B.last.n : 0; bShow = B && B.shown ? B.round + ':' + Object.keys(B.shown).length : ''; if (G.phase === 'start') play('intro_mist'); if (G.nightQ) acKey = G.nightQ.n; return; }
     for (const e of L) if (e.n > seenN) { seenN = e.n; play(CUE[e.k]); }
     const p = G.phase + (B ? 'b' : '');
     if (p !== ph) { if (B && !ph.endsWith('b')) play('mist_wipe'); else if (G.phase === 'night' && !B) play('day_night'); ph = p; }
+    // end of night: the academy card(s) burn -> embers; portal travel in the dungeon -> teleport beam (Farshad 2026-12-10: placed where they fit)
+    const Q = G.nightQ, ac = Q && Q.steps.find(x => x.k === 'acad' && x.done && x.ids && x.ids.length);
+    if (ac && acKey !== Q.n) { acKey = Q.n; play('vfx_card_burn_embers', 300); }
+    const po = G.dun && G.dun.portal;
+    if (po) poWas = { pid: po.pid, pos: String((G.players.find(q => q.id === po.pid) || {}).pos) };
+    else if (poWas) { const q = G.players.find(x => x.id === poWas.pid); if (q && String(q.pos) !== poWas.pos) play('teleport'); poWas = null; }
     if (B) {
       const s = B.phase === 'resolve' && B.shown ? B.round + ':' + Object.keys(B.shown).length : '';
       if (s && s !== bShow) play('vfx_card_flip_burst', 150); bShow = s;

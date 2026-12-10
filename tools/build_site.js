@@ -9,6 +9,8 @@ fs.rmSync(SITE, { recursive: true, force: true });
 const copy = (a, b, skip) => { fs.mkdirSync(b, { recursive: true }); for (const n of fs.readdirSync(a)) { if (skip && skip.includes(n)) continue; const s = path.join(a, n), t = path.join(b, n); if (fs.statSync(s).isDirectory()) copy(s, t); else fs.copyFileSync(s, t); } };
 copy(path.join(DIST, 'game', 'www'), SITE);
 copy(path.join(DIST, 'game', 'shared'), path.join(SITE, 'shared'), ['index.js']);
+// textures replaced in the editor (data/art/tex) override the inline ones in dtex.js
+{ const ov = require('./tex.js').overrides(path.join(ROOT, 'data', 'art', 'tex')); if (ov) fs.appendFileSync(path.join(SITE, 'dtex.js'), '\n' + ov); }
 // transport: the game-table relay (server/relay.js, default; RELAY=<url> overrides the relative address 'relay')
 // or Supabase Realtime when data/online.json / env gives a Supabase project and RELAY=supabase
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'online.json'), 'utf8')); } catch (e) {}
