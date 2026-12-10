@@ -293,7 +293,7 @@ async function saveAndPublish() {
     if (E.length && !confirm('بررسی ' + fa(E.length) + ' مشکل پیدا کرد:\n\n' + E.slice(0, 8).join('\n') + '\n\nباز هم منتشر شود؟')) { status('منتشر نشد؛ مشکل‌ها را در «ساخت و انتشار» ببین', true); return; }
     const sha = await publish(t => status(t));
     $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version);
-    status(sha ? 'منتشر شد (نسخهٔ ' + fa(W.meta.version) + '). حدود ۳ دقیقهٔ دیگر روی سایت بازی است.' : 'سایت همین نسخه را دارد؛ چیزی برای انتشار نبود.');
+    status(!sha ? 'سایت همین نسخه را دارد؛ چیزی برای انتشار نبود.' : DEPLOY_ERR ? DEPLOY_HELP() : 'منتشر شد (نسخهٔ ' + fa(W.meta.version) + '). حدود ۳ دقیقهٔ دیگر روی سایت بازی است.', !!(sha && DEPLOY_ERR));
   } catch (e) { status('انتشار نشد: ' + (e.message || e) + (/401|403/.test(e.message || '') ? ' (توکن گیت‌هاب را در «ساخت و انتشار» بررسی کن)' : ''), true); }
   finally { PUBBING = false; b.disabled = false; }
 }
@@ -892,8 +892,31 @@ async function publish(log) {
   const nc = await ghApi('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'ویرایشگر: نسخهٔ ' + W.meta.version, tree: nt.sha, parents: [head] }) });
   await ghApi('/git/refs/heads/' + GH.branch, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) });
   await setBase(JSON.parse(gameJson()), await gitSha(want['data/game.json'])); await saveNow();
+  await redeploy(nc.sha, log);
   return nc.sha;
 }
+// Liara builds the site from arttapart/gametable (games.json), not from this repo: a commit there makes Liara redeploy.
+// The 12 Nights entry keeps its branch as 'ref' (so later pushes to the branch are still built); 'rev' only records the published commit.
+const DEPLOY = { owner: 'arttapart', repo: 'gametable', file: 'games.json', game: '12nights' };
+let DEPLOY_ERR = '';
+async function redeploy(sha, log) {
+  DEPLOY_ERR = '';
+  const api = (path, opt = {}) => fetch('https://api.github.com/repos/' + DEPLOY.owner + '/' + DEPLOY.repo + path, Object.assign({}, opt, { headers: { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json' } })).then(async r => { if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch (e) {} throw new Error(r.status + ' ' + m); } return r.json(); });
+  try {
+    log('درخواست ساخت دوبارهٔ سایت از لیارا…');
+    for (let k = 0; k < 2; k++) {
+      const f = await api('/contents/' + DEPLOY.file);
+      const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), c => c.charCodeAt(0))));
+      const g = (j.games || []).find(x => x.id === DEPLOY.game); if (!g) throw new Error(DEPLOY.game + ' در ' + DEPLOY.file + ' نیست');
+      g.rev = sha;
+      const txt = JSON.stringify(j, null, 2) + '\n', bytes = new TextEncoder().encode(txt); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+      try { await api('/contents/' + DEPLOY.file, { method: 'PUT', body: JSON.stringify({ message: '12nights: نسخهٔ ' + W.meta.version + ' (ویرایشگر)', content: btoa(bin), sha: f.sha }) }); return true; }
+      catch (e) { if (k || !/^409/.test(e.message)) throw e; }
+    }
+  } catch (e) { DEPLOY_ERR = e.message || String(e); }
+  return false;
+}
+const DEPLOY_HELP = () => 'ثبت شد، ولی لیارا خودکار دوباره نساخت (' + DEPLOY_ERR + '). ' + (/^40[134]/.test(DEPLOY_ERR) ? 'توکن گیت‌هاب باید به مخزن arttapart/gametable هم دسترسی Contents: Read and write داشته باشد. ' : '') + 'یا در پنل لیارا، برنامهٔ gametable، «استقرار دستی» را بزن.';
 let LOADED_SHA = '';
 async function loadFromGitHub(log) {
   const meta = await ghApi('/contents/data/game.json?ref=' + GH.branch); LOADED_SHA = meta.sha;
@@ -934,10 +957,10 @@ $('f-open').onchange = e => { const f = e.target.files[0]; e.target.value = ''; 
 VIEWS.build = m => {
   m.innerHTML = `<h2>ساخت و انتشار</h2>
   <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۱. بررسی</h3><p class="help">پیش از ساخت، داده‌ها بررسی می‌شوند و ربات با ۲ تا ۵ بازیکن هر کدام یک بازی کامل انجام می‌دهد.</p><button class="btn" id="b-chk">بررسی کن</button><div id="chk"></div></div>
-  <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۲. انتشار روی نسخهٔ آنلاین</h3><p class="help">با زدن «ثبت و انتشار»، تغییرها در مخزن گیت‌هاب نسخهٔ آنلاین ثبت می‌شوند و لیارا خودش سایت بازی را دوباره می‌سازد؛ چند دقیقه بعد تغییرها در <a href="https://gametable.liara.run/12nights/" target="_blank" rel="noopener">سایت بازی</a> دیده می‌شوند. برای این کار یک توکن گیت‌هاب لازم است که فقط در همین مرورگر ذخیره می‌شود. بار اول، پیش از هر تغییری، «بار کردن آخرین نسخه از گیت‌هاب» را بزن تا همهٔ گرافیک‌ها هم بیایند.</p>
-  <div class="f" style="max-width:560px"><label>صاحب مخزن</label><input id="gh-o" class="ltr"><label>نام مخزن</label><input id="gh-r" class="ltr"><label>شاخه</label><input id="gh-b" class="ltr"><label>توکن (Fine-grained, Contents: Read and write)</label><input id="gh-t" type="password" class="ltr"></div>
+  <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۲. انتشار روی نسخهٔ آنلاین</h3><p class="help">با زدن «ثبت و انتشار»، تغییرها در مخزن گیت‌هاب نسخهٔ آنلاین ثبت می‌شوند و بعد یک ثبت کوچک در مخزن arttapart/gametable (فایل games.json) لیارا را وادار می‌کند سایت بازی را دوباره بسازد؛ چند دقیقه بعد تغییرها در <a href="https://gametable.liara.run/12nights/" target="_blank" rel="noopener">سایت بازی</a> دیده می‌شوند. برای این کار یک توکن گیت‌هاب لازم است که فقط در همین مرورگر ذخیره می‌شود. بار اول، پیش از هر تغییری، «بار کردن آخرین نسخه از گیت‌هاب» را بزن تا همهٔ گرافیک‌ها هم بیایند.</p>
+  <div class="f" style="max-width:560px"><label>صاحب مخزن</label><input id="gh-o" class="ltr"><label>نام مخزن</label><input id="gh-r" class="ltr"><label>شاخه</label><input id="gh-b" class="ltr"><label>توکن (Fine-grained، برای دو مخزن twelve-nights-online و gametable، Contents: Read and write)</label><input id="gh-t" type="password" class="ltr"></div>
   <div class="bar"><button class="btn" id="b-pub">ثبت و انتشار</button><button class="btn g" id="b-load">بار کردن آخرین نسخه از گیت‌هاب</button><a class="btn g" id="gh-rel" target="_blank" rel="noopener" href="https://gametable.liara.run/12nights/">سایت بازی</a><a class="btn g" id="gh-act" target="_blank" rel="noopener">تاریخچهٔ تغییرها</a></div><div id="pub" class="mut"></div></div>
-  <div class="box" style="max-width:860px"><h3>۳. بدون توکن: فایل</h3><p class="help">«گرفتن zip» همهٔ داده‌ها و گرافیک‌ها را در یک فایل می‌دهد. محتوای آن را در گیت‌هاب در پوشهٔ اصلی مخزن آپلود کن (Add file ← Upload files، پوشهٔ data را بکش). ساخت خودکار بعد از آپلود شروع می‌شود. همین فایل برای پشتیبان‌گیری یا بردن کار به کامپیوتر دیگر هم به کار می‌آید.</p>
+  <div class="box" style="max-width:860px"><h3>۳. بدون توکن: فایل</h3><p class="help">«گرفتن zip» همهٔ داده‌ها و گرافیک‌ها را در یک فایل می‌دهد. محتوای آن را در گیت‌هاب در پوشهٔ اصلی مخزن آپلود کن (Add file ← Upload files، پوشهٔ data را بکش). بعد از آپلود، در پنل لیارا (برنامهٔ gametable) «استقرار دستی» را بزن تا سایت دوباره ساخته شود. همین فایل برای پشتیبان‌گیری یا بردن کار به کامپیوتر دیگر هم به کار می‌آید.</p>
   <div class="bar"><button class="btn" id="b-zip">گرفتن zip</button><button class="btn g" id="b-open">باز کردن zip یا game.json</button><button class="btn r" id="b-reset">برگشت به داده‌های اصلی</button></div></div>`;
   $('gh-o').value = GH.owner; $('gh-r').value = GH.repo; $('gh-b').value = GH.branch; $('gh-t').value = GH.token;
   const links = () => { $('gh-act').href = `https://github.com/${GH.owner}/${GH.repo}/commits/${GH.branch}`; };
@@ -949,7 +972,7 @@ VIEWS.build = m => {
     if (!GH.token) return $('pub').textContent = 'اول توکن گیت‌هاب را بنویس.';
     const E = await runCheck(); if (E.length && !confirm('بررسی ' + fa(E.length) + ' مشکل پیدا کرد. باز هم ثبت شود؟')) return;
     $('b-pub').disabled = true;
-    try { const sha = await publish(t => $('pub').textContent = t); $('pub').innerHTML = sha ? `ثبت شد. لیارا سایت را دوباره می‌سازد؛ چند دقیقهٔ دیگر نسخهٔ ${esc(W.meta.version)} در <a href="https://gametable.liara.run/12nights/" target="_blank">سایت بازی</a> است.` : 'چیزی برای ثبت نبود؛ گیت‌هاب همین نسخه را دارد.'; }
+    try { const sha = await publish(t => $('pub').textContent = t); $('pub').innerHTML = sha && DEPLOY_ERR ? esc(DEPLOY_HELP()) : sha ? `ثبت شد. لیارا سایت را دوباره می‌سازد؛ چند دقیقهٔ دیگر نسخهٔ ${esc(W.meta.version)} در <a href="https://gametable.liara.run/12nights/" target="_blank">سایت بازی</a> است.` : 'چیزی برای ثبت نبود؛ گیت‌هاب همین نسخه را دارد.'; }
     catch (e) { $('pub').textContent = (e.message || String(e)) + (/Failed to fetch/.test(e.message) ? ' (این صفحه اجازهٔ تماس با گیت‌هاب ندارد؛ فایل ویرایشگر را از مخزن دانلود کن و در مرورگر باز کن، یا از بخش ۳ zip بگیر)' : ''); }
     finally { $('b-pub').disabled = false; }
   };
