@@ -34,6 +34,7 @@ function render() {
   else if (S.ui && S.ui.dun && G.turn) { h = dunScr(); k = 'dun'; }
   else { h = mainScr(); k = 'main'; }
   CURK = k;
+  try { VFX.run(G, k); } catch (e) {}
   // calm row animations: the academy at night, and the hall when a 2-player turn removes its rightmost wizard
   const hs = G.hallShift || 0, shift = seen.hs != null && hs > seen.hs; seen.hs = hs;
   const rowNow = G.hall.row.map(w => ({ id: w.id, tok: w.tok }));
@@ -327,11 +328,11 @@ ${B.bf ? `<div class="ctr"><div class="bfx"><span>اثر میدان نبرد</sp
   let cols;
   if (showRes) {
     cols = G.order.map(id => { const cid = L.cards[id], win = L.winner === id;
-      return `<div class="pc bcol ${win ? 'win' : ''}" style="--pc:${H(id)};--wd:${winT.toFixed(2)}s"><div class="nmx"><i></i>${NM(id)}</div>${untilH(id)}<div class="bslot">${flip(L.round, id, cid ? wcard(cid) : noCard)}</div>${powH(id)}<div class="bwinr">${win ? `<span class="tag bwin" style="--d:${winT.toFixed(2)}s">برندهٔ راند</span>` : ''}</div>${nextH(id)}</div>`; }).join('');
+      return `<div class="pc bcol ${win ? 'win' : ''}" style="--pc:${H(id)};--wd:${winT.toFixed(2)}s"><div class="nmx"><i></i>${NM(id)}</div>${untilH(id)}<div class="bslot">${flip(L.round, id, cid ? wcard(cid, 0, { anim: 1 }) : noCard)}</div>${powH(id)}<div class="bwinr">${win ? `<span class="tag bwin" style="--d:${winT.toFixed(2)}s">برندهٔ راند</span>` : ''}</div>${nextH(id)}</div>`; }).join('');
   } else {
     const r = B.round;
     cols = G.order.map(id => { const shown = B.phase === 'resolve' && B.shown ? B.shown[id] : undefined;
-      const inner = shown !== undefined ? flip(r, id, shown ? wcard(shown) : noCard) : B.picked[id] ? back(id, r) : '';
+      const inner = shown !== undefined ? flip(r, id, shown ? wcard(shown, 0, { anim: 1 }) : noCard) : B.picked[id] ? back(id, r) : '';
       return `<div class="pc bcol" style="--pc:${H(id)}"><div class="nmx"><i></i>${NM(id)}</div>${untilH(id)}<div class="bslot ${inner ? '' : 'empty'}">${inner}</div><div class="bpow"></div><div class="bwinr"></div>${nextH(id)}</div>`; }).join('');
   }
   const title = showRes ? (noWin ? `راند ${fa(L.round)}: این راند برنده نداشت` : `راند ${fa(L.round)}: برنده ${NM(L.winner)}`) : `راند ${fa(B.round)} از ${fa(DATA.wrules.rounds || 6)}`;
@@ -414,4 +415,49 @@ function overlays() {
   }
   v.onended = () => { document.body.classList.remove('gplay'); v.style.display = 'none'; sched(); };
   sched();
+})();
+
+// ---------- effect clips (Farshad 2026-12-10, made with Magnific): black-background clips laid over the monitor with screen blending ----------
+// Each game event the engine records (G.sfx) or each change of phase plays its clip once; nothing replays after a reload.
+const VFX = (() => {
+  const CUE = { buy: 'vfx_buy_gold', hire: 'vfx_card_arrive_frame', card: 'vfx_card_play_trail', chest: 'chest_open', wound: 'wound_slash',
+    breach: 'demon_emerge', fight: 'vfx_battle_clash', fightWin: 'fame_laurel', fightLose: 'vfx_defeat_shatter', upgrade: 'die_glow_ring',
+    fanfare: 'victory_rays', win: 'victory_fireworks' };
+  const BURST = { S: 'vfx_burst_shadow', L: 'vfx_burst_light', B: 'vfx_burst_balance', N: 'vfx_burst_light' };
+  const OP = { vfx_card_play_trail: .6, mist_wipe: .7, vfx_burst_light: .55, intro_mist: .8 };
+  const url = n => artU('vfx/' + n + '.webm');
+  // whole-screen clips; all others play in the middle at 60% size with soft edges, so the board stays readable
+  const FULL = new Set(['mist_wipe', 'intro_mist', 'victory_fireworks', 'demon_emerge']);
+  // screens without blend modes (old smart TVs) would show the clips' black background: no clips there
+  const OK = !!(window.CSS && CSS.supports && CSS.supports('mix-blend-mode', 'screen'));
+  let layer = null, seenN = null, ph = null, bLast = 0, bShow = '', ambient = null;
+  const lay = () => { if (!layer) { layer = document.createElement('div'); layer.id = 'vfxl'; document.body.appendChild(layer); } return layer; };
+  function play(n, delay) {
+    if (!ANIM.on || !n || !OK) return;
+    setTimeout(() => { if (lay().childElementCount >= 2) return;   // never more than two clips at once (a burst of events would wash out the screen)
+      const v = document.createElement('video'); v.className = 'vfxc'; v.muted = true; v.playsInline = true; v.src = url(n); v.style.opacity = OP[n] || 1; if (!FULL.has(n)) v.classList.add('sm');
+      const done = () => v.remove(); v.onended = done; v.onerror = done; setTimeout(done, 8000); lay().appendChild(v); const p = v.play(); if (p && p.catch) p.catch(done); }, delay || 0);
+  }
+  // dungeon screens: soft mist drifting in from the edges (seamless loop), only while the dungeon is on screen
+  function amb(on) {
+    if (on && !ambient && ANIM.on && OK) { ambient = document.createElement('video'); ambient.id = 'vfxmist'; ambient.muted = true; ambient.loop = true; ambient.autoplay = true; ambient.playsInline = true; ambient.src = url('mist_edges_loop'); document.body.appendChild(ambient); const p = ambient.play(); if (p && p.catch) p.catch(() => {}); }
+    else if (!on && ambient) { ambient.remove(); ambient = null; }
+  }
+  // fetch the clips once in the background so the first play does not wait for the network
+  if (OK) setTimeout(() => { for (const n of [...new Set([...Object.values(CUE), ...Object.values(BURST), 'vfx_card_flip_burst', 'day_night', 'mist_wipe', 'intro_mist'])]) { try { fetch(url(n)).catch(() => {}); } catch (e) {} } }, 6000);
+  function run(G, k) {
+    amb(k === 'dun' || k === 'fight');
+    if (!G) return;
+    const L = G.sfx || [], B = G.battle;
+    if (seenN == null) { seenN = L.length ? L[L.length - 1].n : 0; ph = G.phase + (B ? 'b' : ''); bLast = B && B.last ? B.last.n : 0; bShow = B && B.shown ? B.round + ':' + Object.keys(B.shown).length : ''; if (G.phase === 'start') play('intro_mist'); return; }
+    for (const e of L) if (e.n > seenN) { seenN = e.n; play(CUE[e.k]); }
+    const p = G.phase + (B ? 'b' : '');
+    if (p !== ph) { if (B && !ph.endsWith('b')) play('mist_wipe'); else if (G.phase === 'night' && !B) play('day_night'); ph = p; }
+    if (B) {
+      const s = B.phase === 'resolve' && B.shown ? B.round + ':' + Object.keys(B.shown).length : '';
+      if (s && s !== bShow) play('vfx_card_flip_burst', 150); bShow = s;
+      if (B.last && B.last.n > bLast) { bLast = B.last.n; const c = B.last.winner != null && B.last.cards && B.last.cards[B.last.winner], w = c && wiz(c); if (w) play(BURST[w.g], 1800); }
+    }
+  }
+  return { run, play };
 })();

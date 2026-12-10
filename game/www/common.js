@@ -82,7 +82,10 @@ function wcardV2(w, art, tok, m, o) {
   for (let i = 0; i < w.L; i++) { const a = (i - (w.L - 1) / 2) * 27.5 * Math.PI / 180; dots += `<i class="wlv" style="left:${X(G.so[0] + 135 * Math.sin(a))};top:${Y(G.so[1] - 135 * Math.cos(a))};background:${G.dot}"></i>`; }
   const d = Math.max(1, w.d - m), pw = (w.pq || !w.p) ? '؟' : fa(w.p), n = (w.txt || '').length;
   const ic = (TN[w.t] && w.t !== "-") ? `<svg class="wti"><use href="#wt-${w.t}"/></svg>` : '';
-  return `<div class="wz wv2 g${w.g} ${o.cls || ''}" data-k="w-${esc(w.id)}${o.k || ''}" ${o.attr || ''} style="background-image:url('${artU(art)}')">${tok ? `<div class="mk">${fa(tok)}-</div>` : ''}${w.g !== 'N' ? `<b class="wdef ${m ? 'hit' : ''}" style="left:${X(G.sh[0])};top:${Y(G.sh[1])}">${fa(d)}</b>` : ''}${dots}<b class="wpw" style="left:${X(G.dm[0])};top:${Y(G.dm[1])};color:${G.pw}">${pw}</b>${w.g !== 'N' ? `<div class="wband">${ic}${ic ? '<i class="wsep"></i>' : ''}<div class="wtx ${n > 95 ? 'xs' : n > 68 ? 's' : ''}">${esc(w.txt)}</div></div>` : ''}</div>`;
+  // played card (Farshad 2026-12-10): the figure moves in a seamless loop; frame, numbers and text stay live on top
+  const va = o.anim && ART.wanim && ART.wanim[w.id];
+  const vid = va ? `<video class="wvid" data-k="wv-${esc(w.id)}" src="${artU(va)}" autoplay loop muted playsinline preload="auto"></video>` : '';
+  return `<div class="wz wv2 g${w.g} ${o.cls || ''}" data-k="w-${esc(w.id)}${o.k || ''}" ${o.attr || ''} style="background-image:url('${artU(art)}')">${vid}${tok ? `<div class="mk">${fa(tok)}-</div>` : ''}${w.g !== 'N' ? `<b class="wdef ${m ? 'hit' : ''}" style="left:${X(G.sh[0])};top:${Y(G.sh[1])}">${fa(d)}</b>` : ''}${dots}<b class="wpw" style="left:${X(G.dm[0])};top:${Y(G.dm[1])};color:${G.pw}">${pw}</b>${w.g !== 'N' ? `<div class="wband">${ic}${ic ? '<i class="wsep"></i>' : ''}<div class="wtx ${n > 95 ? 'xs' : n > 68 ? 's' : ''}">${esc(w.txt)}</div></div>` : ''}</div>`;
 }
 function wcard(id, tok = 0, o = {}) {
   const w = wiz(id); if (!w) return '';
