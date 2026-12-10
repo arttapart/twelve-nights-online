@@ -35,4 +35,8 @@ const BL = require('./build_legacy');
 for (const f of ['index.html', 'monitor.html', 'phone.html']) { const p = path.join(SITE, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<head>/, '<head>' + BL.OLD_SNIPPET)); }
 if (process.env.NO_OLD !== '1') BL(SITE);
 fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
+// the editor (Farshad 2026-12-10): built from the same data and game code, served at /12nights/editor/
+execFileSync(process.execPath, [path.join(__dirname, 'build_editor.js')], { stdio: 'inherit' });
+fs.mkdirSync(path.join(SITE, 'editor'), { recursive: true });
+for (const f of ['index.html', 'preview.html']) fs.copyFileSync(path.join(ROOT, 'editor', f), path.join(SITE, 'editor', f));
 console.log('site built:', SITE, useSb ? '(Supabase ' + url + ')' : '(relay ' + relay + ')');

@@ -17,6 +17,7 @@ function serve(req, res) {
   if (!g) { res.writeHead(404); return res.end('not found'); }
   if (u === '/' + g.id) { res.writeHead(301, { Location: '/' + g.id + '/' }); return res.end(); }
   let rel = u.slice(g.id.length + 2); if (!rel || rel.endsWith('/')) rel += 'index.html';
+  if (rel === 'editor') { res.writeHead(301, { Location: '/' + g.id + '/editor/' }); return res.end(); }
   const f = path.normalize(path.join(g.dir, rel));
   if (!f.startsWith(g.dir + path.sep)) { res.writeHead(404); return res.end(); }
   const ext = path.extname(f).toLowerCase();

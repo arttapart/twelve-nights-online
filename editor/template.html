@@ -127,7 +127,9 @@ async function saveNow() { const ok = await idbPut('kv', 'game', JSON.stringify(
 async function putFile(path, blob) { if (FILES[path]) URL.revokeObjectURL(FILES[path].url); FILES[path] = { blob, url: URL.createObjectURL(blob) }; await idbPut('art', path, blob); }
 async function delFile(path) { if (FILES[path]) URL.revokeObjectURL(FILES[path].url); delete FILES[path]; await idbDel('art', path); }
 // art paths still referenced by the data
-function artRefs() { const s = new Set(); (function walk(o) { if (!o) return; if (typeof o === 'string') { s.add(o); return; } if (typeof o === 'object') for (const k in o) if (k !== 'mode' && k !== 'dims') walk(o[k]); })(W.art); return s; }
+function artRefsOf(a) { const s = new Set(); (function walk(o) { if (!o) return; if (typeof o === 'string') { s.add(o); return; } if (typeof o === 'object') for (const k in o) if (k !== 'mode' && k !== 'dims') walk(o[k]); })(a); return s; }
+function artRefs() { return artRefsOf(W.art); }
+let BASE_ART = null;   // art list of the last version loaded from GitHub
 
 /* ---------- navigation ---------- */
 const TABS = [
@@ -406,7 +408,7 @@ VIEWS.art = m => {
   const list = $('art-list');
   const draw = () => { const q = $('art-q').value.trim();
     list.innerHTML = slotsFor().map(([g, items]) => { const its = items.filter(it => !q || (it[2] + it[1]).includes(q)); if (!its.length) return ''; const done = its.filter(([c, k]) => (W.art[c] || {})[k]).length;
-      return `<details ${q || g === 'پس‌زمینه‌ها و فونت‌ها' ? 'open' : ''} style="margin-bottom:10px"><summary><b>${g}</b> <span class="mut">${fa(done)} از ${fa(its.length)}</span></summary><div class="slots" style="margin-top:8px">${its.map(([c, k, n, ty, hint]) => { const p = (W.art[c] || {})[k], f = p && FILES[p];
+      return `<details ${q || g === 'پس‌زمینه‌ها و فونت‌ها' ? 'open' : ''} style="margin-bottom:10px"><summary><b>${g}</b> <span class="mut">${fa(done)} از ${fa(its.length)}</span></summary><div class="slots" style="margin-top:8px">${its.map(([c, k, n, ty, hint]) => { const p = (W.art[c] || {})[k], f = p && (FILES[p] || (SITE_ART ? { url: artMap()[p] } : null));
         return `<div class="slot ${p ? 'has' : ''}" data-c="${c}" data-k="${esc(k)}" data-ty="${ty}">${p ? '<button class="x" data-x title="حذف">×</button>' : ''}<div class="pv">${f ? (ty === 'font' || ty === 'audio' ? `<span>${esc(p.split('/').pop())}</span>` : `<img src="${f.url}">`) : `<span>${ty === 'font' ? 'فایل فونت' : ty === 'audio' ? 'صدای پیش‌فرض برنامه' : 'بدون تصویر'}</span>`}</div><b>${esc(n)}</b>${hint ? `<span class="tag">${hint}</span>` : ''}</div>`; }).join('')}</div></details>`; }).join(''); };
   $('art-q').oninput = draw;
   let target = null;
@@ -467,12 +469,14 @@ const PREVIEW_ONLY = false;
 function gameData() { const d = clone(W); delete d.texts; delete d.colors; delete d.css; delete d._cardRows; delete d._wizRows;
   if (PVHP) { const hp = Object.entries(d.rules.housePowers || {}); for (const h of d.rules.houses) { const e = hp.filter(([, v]) => v.house === h.id)[PVHP === 'alt' ? 1 : 0]; if (e) { h.power = e[0]; h.start = clone(e[1].start || {}); } } }
   return d; }
-function artMap() { const o = {}; for (const p in FILES) o[p] = FILES[p].url; return o; }
+const SITE_ART = /\/editor\/(index\.html|preview\.html)?$/.test(location.pathname) ? new URL('../art/', location.href).href : null;   // editor served by the game site
+function artMap() { const o = {}; if (SITE_ART) for (const p of artRefs()) o[p] = SITE_ART + p.split('/').map(encodeURIComponent).join('/'); for (const p in FILES) o[p] = FILES[p].url; return o; }
 function srcT(name) { return TX.apply(SRC[name], name, W); }
 function inlineCss(name) { let c = srcT(name); if (name === 'www/fonts.css') c = c.replace(/url\(["']?fonts\/([^"')]+)["']?\)/g, (m, f) => `url(data:font/woff2;base64,${FONTS[f] || ''})`); return c; }
 function pageHtml(kind, extraHead) {
   const D = gameData(), A = artMap();
   let h = srcT('www/' + kind + '.html');
+  h = h.replace(/<script data-online[^>]*>[\s\S]*?<\/script>/g, '');   // online-only parts (network, room engine): the preview runs the room itself
   h = h.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, f) => f === 'custom.css' ? `<style>${TX.customCss(W, p => A[p] || '')}</style>` : `<style>${inlineCss('www/' + f).replace(/url\(["']?art\/([^"')]+)["']?\)/g, (m, q) => A[q] ? `url("${A[q]}")` : m)}</style>`);
   h = h.replace(/<script src="\/?shared\/data.js"><\/script>/, `<script>window.DATA=${JSON.stringify(D).replace(/</g, '\\u003c')};window.ARTMAP=${JSON.stringify(A)};window.SPRITE=${JSON.stringify(SRC['www/sprite.svg.html'])};<\/script>`);
   h = h.replace(/<script src="([^"/][^"]*)"><\/script>/g, (m, f) => `<script>${srcT('www/' + f).replace(/<\/script/g, '<\\/script')}<\/script>`);
@@ -486,9 +490,28 @@ function hostHtml() {
 const SAVE={v:null};window.ROOM=Room({D:DATA,Game,Dun,WB},{save(o){SAVE.v=JSON.parse(JSON.stringify(o))},load(){return SAVE.v},discard(){SAVE.v=null},ips:()=>['192.168.137.1'],qr:()=>({'192.168.137.1':{url:'http://192.168.137.1:47130/p',svg:'<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/><text x="5" y="6" font-size="2" text-anchor="middle">پیش‌نمایش</text></svg>'}}),version:${JSON.stringify(W.meta.version)},port:47130});
 var D = DATA;
 ${bot.replace(/<\/script/g, '<\\/script')}
-window.botStep=botStep;window.NO_BOT_DICE=true;<\/script>`;
+window.botStep=botStep;window.NO_BOT_DICE=true;
+// single-player test (Farshad 2026-12-10): the robot plays only its own player; the human's prompts, turns and dice wait for the human
+window.botFor=function(G,r,id){
+  if(!G||G.phase==='end')return 'idle';
+  const nd=window.NO_BOT_DICE; window.NO_BOT_DICE=false;
+  try{
+    if(G.prompts.length){ const q=G.prompts.find(x=>x.to===id); if(!q)return 'idle';
+      let v; if(q.many){const n=Math.min(q.many,q.opts.length);const os=q.opts.slice().sort(()=>r()-.5).slice(0,q.min===0?Math.floor(r()*(n+1)):n);v=os.map(o=>o.v);} else v=q.opts[Math.floor(r()*q.opts.length)].v;
+      const e=Game.act(G,q.to,{t:'answer',id:q.id,v}); return e?'idle':'acted'; }
+    if(G.phase==='battle'){ const B=G.battle, p=G.players[id];
+      if(B.phase==='prep'&&!B.ready[id]){const rm=p.wiz.map((_,i)=>i).filter(()=>r()<.15&&p.wiz.length>7);Game.act(G,id,{t:'b_prep',remove:rm});return 'acted';}
+      if(B.phase==='pick'&&B.picked[id]===undefined){const h=B.hand[id];Game.act(G,id,{t:'b_pick',i:h.length?Math.floor(r()*h.length):null});return 'acted';}
+      if(B.phase==='r6'&&B.shower===id){Game.act(G,id,{t:'b_show'});return 'acted';}
+      if(B.phase==='done'&&!(B.ack&&B.ack[id])){Game.act(G,id,{t:'b_next'});return 'acted';}
+      return 'idle'; }
+    if(G.phase!=='turn'||G.nightQ)return 'idle';
+    if(Game.curP(G).id!==id)return 'idle';
+    botStep(G,r); return 'acted';
+  } finally { window.NO_BOT_DICE=nd; }
+};<\/script>`;
 }
-function stopPreview() { if (PV && PV.timer) clearInterval(PV.timer); if (PV && PV.saveT) clearInterval(PV.saveT); PV = null; window.__ROOM__ = null; }
+function stopPreview() { if (PV && PV.timer) clearInterval(PV.timer); if (PV && PV.botT) clearInterval(PV.botT); if (PV && PV.saveT) clearInterval(PV.saveT); PV = null; window.__ROOM__ = null; }
 // monitor iframe (1920x1080) scaled to the width of its box
 // edit mode (the page's own): «ویرایش» on → a click inside a phone or the monitor adds a numbered note at that spot;
 // «ذخیره» sends all notes to Claude in one comment thread (comments capability, sendToClaude)
@@ -578,44 +601,46 @@ function editBar() {
 // the preview keeps its game: after a reload (a new version) it comes back to the same night, turn and phone tabs
 const PVKEY = 'pv-save';
 function pvLoad() { try { return JSON.parse(localStorage.getItem(PVKEY) || 'null'); } catch (e) { return null; } }
-function pvStore() { if (!PV || !PV.R.G) return; try { const tabs = [...document.querySelectorAll('#pv-ph iframe')].map(f => { try { return JSON.parse(f.contentWindow.eval('JSON.stringify({tab, ix})')); } catch (e) { return null; } }); localStorage.setItem(PVKEY, JSON.stringify({ n: PV.n, bf: $('pv-bf').checked, sh: $('pv-sh').checked, tm: $('pv-tm').checked, tms: +$('pv-tms').value, hp: PVHP, G: PV.R.G, lobby: PV.R.lobby, tabs })); } catch (e) {} }
+function pvStore() { if (!PV || !PV.R.G) return; try { const tabs = [...document.querySelectorAll('#pv-ph iframe')].map(f => { try { return JSON.parse(f.contentWindow.eval('JSON.stringify({tab, ix})')); } catch (e) { return null; } }); localStorage.setItem(PVKEY, JSON.stringify({ n: PV.n, solo: !!PV.solo, bf: $('pv-bf').checked, sh: $('pv-sh').checked, tm: $('pv-tm').checked, tms: +$('pv-tms').value, hp: PVHP, G: PV.R.G, lobby: PV.R.lobby, tabs })); } catch (e) {} }
 
 function fitMon() { const mon = $('pv-mon'); if (!mon || !mon.firstChild) return; const k = mon.clientWidth / 1920; mon.firstChild.style.transform = 'scale(' + k + ')'; mon.style.height = Math.round(1080 * k) + 'px'; }
 addEventListener('resize', fitMon);
 VIEWS.preview = m => {
   m.innerHTML = `<h2>پیش‌نمایش زنده</h2><p class="help">کل بازی با همهٔ تغییرهایت، همین‌جا و بدون شبکه اجرا می‌شود: مانیتور بالا و گوشی‌ها پایین. روی گوشی‌ها مثل بازی واقعی کلیک کن، یا «ربات» را بزن تا خودش بازی کند و به صفحه‌های بعدی برسی. هر بار که چیزی را عوض کردی، «شروع دوباره» را بزن.</p>
-  <div class="bar"><label>بازیکن: <select id="pv-n">${[2, 3, 4, 5].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><input type="checkbox" id="pv-bf"> اثر میدان نبرد</label><label title="فقط برای ۳ و ۴ بازیکن"><input type="checkbox" id="pv-sh"> بازی کوتاه ۱۰ شبه</label><label><input type="checkbox" id="pv-tm"> تایمر نوبت <input type="number" id="pv-tms" value="90" min="10" step="5" style="width:64px"> ثانیه</label><label>قدرت خاندان‌ها: <select id="pv-hp"><option value="">طبق ویرایشگر</option><option value="main" ${PVHP === 'main' ? 'selected' : ''}>همه با قدرت اصلی</option><option value="alt" ${PVHP === 'alt' ? 'selected' : ''}>همه با قدرت جایگزین</option><option value="off" ${PVHP === 'off' ? 'selected' : ''}>خاموش (میزبان غیرفعال کرده)</option></select></label><button class="btn" id="pv-go">شروع دوباره</button><button class="btn g" id="pv-lob" title="گوشی‌ها صفحهٔ ورود را نشان می‌دهند: انتخاب رنگ خاندان، نام و قدرت خاندان‌ها؛ گوشی بازیکن ۱ بازی را شروع می‌کند">صفحهٔ ورود و خاندان‌ها</button><button class="btn g" id="pv-step">۱ قدم ربات</button><button class="btn g" id="pv-10">۱۰ قدم</button><button class="btn g" id="pv-auto">ربات خودکار ▶</button><button class="btn g" id="pv-night">برو به شب بعد</button><button class="btn g" id="pv-nev" title="ربات نوبت‌های باقی‌ماندهٔ این شب را بازی می‌کند و وقایع شب روی مانیتور یکی‌یکی پخش می‌شود">وقایع شب ☾</button><span class="mut" id="pv-st"></span></div>
+  <div class="bar"><label title="خودت با گوشی بازیکن ۱ بازی می‌کنی و یک ربات حریف توست؛ تاس‌های خودت را خودت می‌اندازی"><input type="checkbox" id="pv-solo"> تک‌نفره با ربات</label><label>بازیکن: <select id="pv-n">${[2, 3, 4, 5].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><input type="checkbox" id="pv-bf"> اثر میدان نبرد</label><label title="فقط برای ۳ و ۴ بازیکن"><input type="checkbox" id="pv-sh"> بازی کوتاه ۱۰ شبه</label><label><input type="checkbox" id="pv-tm"> تایمر نوبت <input type="number" id="pv-tms" value="90" min="10" step="5" style="width:64px"> ثانیه</label><label>قدرت خاندان‌ها: <select id="pv-hp"><option value="">طبق ویرایشگر</option><option value="main" ${PVHP === 'main' ? 'selected' : ''}>همه با قدرت اصلی</option><option value="alt" ${PVHP === 'alt' ? 'selected' : ''}>همه با قدرت جایگزین</option><option value="off" ${PVHP === 'off' ? 'selected' : ''}>خاموش (میزبان غیرفعال کرده)</option></select></label><button class="btn" id="pv-go">شروع دوباره</button><button class="btn g" id="pv-lob" title="گوشی‌ها صفحهٔ ورود را نشان می‌دهند: انتخاب رنگ خاندان، نام و قدرت خاندان‌ها؛ گوشی بازیکن ۱ بازی را شروع می‌کند">صفحهٔ ورود و خاندان‌ها</button><button class="btn g" id="pv-step">۱ قدم ربات</button><button class="btn g" id="pv-10">۱۰ قدم</button><button class="btn g" id="pv-auto">ربات خودکار ▶</button><button class="btn g" id="pv-night">برو به شب بعد</button><button class="btn g" id="pv-nev" title="ربات نوبت‌های باقی‌ماندهٔ این شب را بازی می‌کند و وقایع شب روی مانیتور یکی‌یکی پخش می‌شود">وقایع شب ☾</button><span class="mut" id="pv-st"></span></div>
   <div id="pv-wrap"><div class="pvcap"><span class="pvl" id="pvlm">مانیتور</span></div><div id="pv-mon"></div><div id="pv-ph"></div></div><iframe id="pv-host" style="display:none"></iframe>`;
   const saved0 = pvLoad();
-  if (saved0) { $('pv-n').value = saved0.n; $('pv-bf').checked = !!saved0.bf; $('pv-sh').checked = !!saved0.sh; $('pv-tm').checked = !!saved0.tm; if (saved0.tms) $('pv-tms').value = saved0.tms; PVHP = saved0.hp || ''; $('pv-hp').value = PVHP; }
+  if (saved0) { $('pv-n').value = saved0.n; $('pv-solo').checked = !!saved0.solo; $('pv-bf').checked = !!saved0.bf; $('pv-sh').checked = !!saved0.sh; $('pv-tm').checked = !!saved0.tm; if (saved0.tms) $('pv-tms').value = saved0.tms; PVHP = saved0.hp || ''; $('pv-hp').value = PVHP; }
   const start = (fresh, lobbyOnly) => {
-    stopPreview(); const n = +$('pv-n').value;
+    stopPreview(); const solo = $('pv-solo').checked; const n = solo ? 2 : +$('pv-n').value; $('pv-n').disabled = solo;
     const saved = fresh ? null : pvLoad(); if (fresh) try { localStorage.removeItem(PVKEY); } catch (e) {}
     const hf = $('pv-host'); hf.srcdoc = hostHtml();
     hf.onload = () => {
       const R = hf.contentWindow.ROOM; if (!R) { $('pv-st').textContent = 'موتور بازی بار نشد؛ پیام خطا را در کنسول ببین'; return; }
-      PV = { R, hw: hf.contentWindow, timer: null, n }; window.__ROOM__ = () => R;
+      PV = { R, hw: hf.contentWindow, timer: null, n, solo }; window.__ROOM__ = () => R;
       const H = W.rules.houses, fake = t => ({ token: t, role: 'phone', send() {} });
-      for (let i = 0; i < n; i++) R.message(fake('pv' + i), { t: 'join', name: 'بازیکن ' + fa(i + 1), house: H[i % H.length].id });
+      for (let i = 0; i < n; i++) R.message(fake('pv' + i), { t: 'join', name: solo ? (i ? 'ربات' : 'شما') : 'بازیکن ' + fa(i + 1), house: H[i % H.length].id });
       if ($('pv-bf').checked) R.message(fake('pv0'), { t: 'opt', bf: true });
       if ($('pv-sh').checked) R.message(fake('pv0'), { t: 'opt', short: true });
       if (PVHP === 'off') R.message(fake('pv0'), { t: 'opt', hp: false });
       if ($('pv-tm').checked) R.message(fake('pv0'), { t: 'opt', timer: Math.max(10, +$('pv-tms').value || 90) });
       // «صفحهٔ ورود»: players have joined but the game has not started, so every phone shows the lobby (house colours, house names and powers)
       if (!lobbyOnly) R.message(fake('pv0'), { t: 'start' });   // a new random game each time (a fixed seed gave the same dice every restart)
-      if (!lobbyOnly && saved && saved.n === n && saved.G) { try { R.G = saved.G; R.save(); } catch (e) {} }
+      if (!lobbyOnly && saved && saved.n === n && !!saved.solo === solo && saved.G) { try { R.G = saved.G; R.save(); } catch (e) {} }
       PV.saveT = setInterval(pvStore, 1500);
       const mon = $('pv-mon'); mon.innerHTML = '<iframe></iframe>'; mon.firstChild.onload = () => hookFrame(mon.firstChild, 'm'); mon.firstChild.srcdoc = pageHtml('monitor'); fitMon();
       const ph = $('pv-ph'); ph.innerHTML = '';
-      for (let i = 0; i < n; i++) { const c = document.createElement('div'); c.className = 'pvcol'; c.innerHTML = `<div class="pvcap"><span class="pvl" id="pvl${i}">گوشی بازیکن ${fa(i + 1)}</span></div><div class="phf"><div class="nm">بازیکن ${fa(i + 1)}</div><iframe data-tok="pv${i}"></iframe></div>`; ph.appendChild(c); const fr = c.querySelector('iframe'); fr.onload = () => { hookFrame(fr, String(i)); const t = saved && saved.tabs && saved.tabs[i]; if (t) setTimeout(() => { try { fr.contentWindow.eval('tab=' + JSON.stringify(t.tab) + ';Object.assign(ix,' + JSON.stringify(t.ix) + ');render()'); } catch (e) {} }, 400); }; fr.srcdoc = pageHtml('phone'); }
+      for (let i = 0; i < (solo ? 1 : n); i++) { const c = document.createElement('div'); c.className = 'pvcol'; c.innerHTML = `<div class="pvcap"><span class="pvl" id="pvl${i}">${solo ? 'گوشی شما (حریف: ربات)' : 'گوشی بازیکن ' + fa(i + 1)}</span></div><div class="phf"><div class="nm">${solo ? 'شما' : 'بازیکن ' + fa(i + 1)}</div><iframe data-tok="pv${i}"></iframe></div>`; ph.appendChild(c); const fr = c.querySelector('iframe'); fr.onload = () => { hookFrame(fr, String(i)); const t = saved && saved.tabs && saved.tabs[i]; if (t) setTimeout(() => { try { fr.contentWindow.eval('tab=' + JSON.stringify(t.tab) + ';Object.assign(ix,' + JSON.stringify(t.ix) + ');render()'); } catch (e) {} }, 400); }; fr.srcdoc = pageHtml('phone'); }
       editBar(); drawPins(); info();
+      if (solo) { let bs = 7; const br = () => { bs = (bs * 1103515245 + 12345) & 0x7fffffff; return bs / 0x7fffffff; };
+        PV.botT = setInterval(() => { if (!PV || !PV.R.G) return; try { if (PV.hw.botFor(PV.R.G, br, 1) === 'acted') { PV.R.save(); PV.R.broadcast(); info(); } } catch (e) { status('ربات: ' + e.message, true); } }, 900); }
     };
   };
   const info = () => { if (!PV) return; const G = PV.R.G; $('pv-st').textContent = G ? 'شب ' + fa(G.night) + ' – ' + ({ start: 'جای شروع', turn: 'نوبت ' + (G.turn ? G.players[G.turn.pid].name : ''), night: 'پایان شب', battle: 'نبرد جادوگران', end: 'پایان بازی' }[G.phase] || G.phase) : ''; };
   let rs = 11; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
   const step = k => { if (!PV || !PV.R.G) return; try { for (let i = 0; i < k && PV.R.G.phase !== 'end'; i++) if (PV.hw.botStep(PV.R.G, rnd) === 'wait') { status('منتظر تاس: بازیکن باید خودش در گوشی تاس بیندازد'); break; } } catch (e) { status('ربات: ' + e.message, true); } PV.R.save(); PV.R.broadcast(); info(); };
   $('pv-hp').onchange = e => { PVHP = e.target.value; start(true); };
-  $('pv-n').onchange = () => start(true); $('pv-bf').onchange = () => start(true); $('pv-sh').onchange = () => start(true); $('pv-tm').onchange = () => start(true); $('pv-tms').onchange = () => { if ($('pv-tm').checked) start(true); };
+  $('pv-n').onchange = () => start(true); $('pv-solo').onchange = () => start(true); $('pv-bf').onchange = () => start(true); $('pv-sh').onchange = () => start(true); $('pv-tm').onchange = () => start(true); $('pv-tms').onchange = () => { if ($('pv-tm').checked) start(true); };
   $('pv-go').onclick = () => start(true); $('pv-lob').onclick = () => start(true, true); $('pv-step').onclick = () => step(1); $('pv-10').onclick = () => step(10);
   $('pv-nev').onclick = () => { if (!PV) return; const G0 = () => PV.R.G, n0 = G0().night; let g = 0; while (!G0().nightQ && G0().night === n0 && G0().phase !== 'end' && g++ < 3000) if (PV.hw.botStep(G0(), rnd) === 'wait') { status('منتظر تاس: بازیکن باید خودش در گوشی تاس بیندازد'); break; } PV.R.save(); PV.R.broadcast(); info(); };
   $('pv-night').onclick = () => { if (!PV) return; const n0 = PV.R.G.night; let g = 0; while (PV.R.G.night === n0 && PV.R.G.phase !== 'end' && g++ < 3000) if (PV.hw.botStep(PV.R.G, rnd) === 'wait') { status('منتظر تاس: بازیکن باید خودش در گوشی تاس بیندازد'); break; } PV.R.save(); PV.R.broadcast(); info(); };
@@ -645,7 +670,7 @@ function check() {
   for (const h of R.houses) if (h.power && !(R.housePowers || {})[h.power]) E.push('قدرت ناشناخته برای خاندان ' + h.name);
   if (R.houses.length < 5) E.push('برای ۵ بازیکن دست‌کم ۵ خاندان لازم است');
   if (new Set(R.houses.map(h => h.id)).size !== R.houses.length) E.push('شناسهٔ خاندان‌ها تکراری است');
-  for (const p of artRefs()) if (!FILES[p]) E.push('فایل گرافیک «' + p + '» در این مرورگر نیست (دوباره بگذارش یا از گیت‌هاب بار کن)');
+  for (const p of artRefs()) if (!FILES[p] && !(SITE_ART && artRefsOf(DEFAULT.art).has(p))) E.push('فایل گرافیک «' + p + '» در این مرورگر نیست (دوباره بگذارش یا از گیت‌هاب بار کن)');
   // a quick full game with the robot
   try { const r = quickGame(); if (r) E.push('بازی آزمایشی ربات: ' + r); } catch (e) { E.push('بازی آزمایشی ربات خطا داد: ' + e.message); }
   return E;
@@ -666,7 +691,7 @@ function quickGame() {
 }
 
 /* ---------- build & publish ---------- */
-let GH = { owner: 'arttapart', repo: 'twelve-nights-digital', branch: 'main', token: '' };
+let GH = { owner: 'arttapart', repo: 'twelve-nights-online', branch: 'claude/project-thread-e0r4sx', token: '' };
 async function ghApi(path, opt = {}) {
   const r = await fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json' }, opt.headers || {}) }));
   if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch (e) {} throw new Error('گیت‌هاب: ' + r.status + ' ' + m); }
@@ -690,7 +715,9 @@ async function publish(log) {
     const b = await ghApi('/git/blobs', { method: 'POST', body: JSON.stringify({ content: await b64(want[path]), encoding: 'base64' }) });
     entries.push({ path, mode: '100644', type: 'blob', sha: b.sha });
   }
-  for (const path in remote) if (path.startsWith('data/art/') && !want[path]) entries.push({ path, mode: '100644', type: 'blob', sha: null });
+  const known = new Set([...artRefsOf(DEFAULT.art), ...artRefsOf(BASE_ART)].map(p => 'data/art/' + p));
+  const used = artRefs();
+  for (const path in remote) if (path.startsWith('data/art/') && !used.has(path.slice(9)) && known.has(path)) entries.push({ path, mode: '100644', type: 'blob', sha: null });
   if (!entries.length) return null;
   const nt = await ghApi('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: commit.tree.sha, tree: entries }) });
   const nc = await ghApi('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'ویرایشگر: نسخهٔ ' + W.meta.version, tree: nt.sha, parents: [head] }) });
@@ -736,13 +763,13 @@ $('f-open').onchange = e => { const f = e.target.files[0]; e.target.value = ''; 
 VIEWS.build = m => {
   m.innerHTML = `<h2>ساخت و انتشار</h2>
   <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۱. بررسی</h3><p class="help">پیش از ساخت، داده‌ها بررسی می‌شوند و ربات با ۲ تا ۵ بازیکن هر کدام یک بازی کامل انجام می‌دهد.</p><button class="btn" id="b-chk">بررسی کن</button><div id="chk"></div></div>
-  <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۲. ساخت نسخهٔ تازه در گیت‌هاب</h3><p class="help">با زدن «ثبت و ساخت»، تغییرها در مخزن گیت‌هاب ثبت می‌شوند و گیت‌هاب خودش zip ویندوز و APK اندروید را می‌سازد (حدود ۱۰ دقیقه). فایل‌ها در صفحهٔ Releases مخزن قرار می‌گیرند. برای این کار یک توکن گیت‌هاب لازم است که فقط در همین مرورگر ذخیره می‌شود. راهنمای ساختنش در README مخزن آمده است.</p>
+  <div class="box" style="max-width:860px;margin-bottom:12px"><h3>۲. انتشار روی نسخهٔ آنلاین</h3><p class="help">با زدن «ثبت و انتشار»، تغییرها در مخزن گیت‌هاب نسخهٔ آنلاین ثبت می‌شوند و لیارا خودش سایت بازی را دوباره می‌سازد؛ چند دقیقه بعد تغییرها در <a href="https://gametable.liara.run/12nights/" target="_blank" rel="noopener">سایت بازی</a> دیده می‌شوند. برای این کار یک توکن گیت‌هاب لازم است که فقط در همین مرورگر ذخیره می‌شود. بار اول، پیش از هر تغییری، «بار کردن آخرین نسخه از گیت‌هاب» را بزن تا همهٔ گرافیک‌ها هم بیایند.</p>
   <div class="f" style="max-width:560px"><label>صاحب مخزن</label><input id="gh-o" class="ltr"><label>نام مخزن</label><input id="gh-r" class="ltr"><label>شاخه</label><input id="gh-b" class="ltr"><label>توکن (Fine-grained, Contents: Read and write)</label><input id="gh-t" type="password" class="ltr"></div>
-  <div class="bar"><button class="btn" id="b-pub">ثبت و ساخت</button><button class="btn g" id="b-load">بار کردن آخرین نسخه از گیت‌هاب</button><a class="btn g" id="gh-rel" target="_blank" rel="noopener">صفحهٔ Releases</a><a class="btn g" id="gh-act" target="_blank" rel="noopener">وضعیت ساخت (Actions)</a></div><div id="pub" class="mut"></div></div>
+  <div class="bar"><button class="btn" id="b-pub">ثبت و انتشار</button><button class="btn g" id="b-load">بار کردن آخرین نسخه از گیت‌هاب</button><a class="btn g" id="gh-rel" target="_blank" rel="noopener" href="https://gametable.liara.run/12nights/">سایت بازی</a><a class="btn g" id="gh-act" target="_blank" rel="noopener">تاریخچهٔ تغییرها</a></div><div id="pub" class="mut"></div></div>
   <div class="box" style="max-width:860px"><h3>۳. بدون توکن: فایل</h3><p class="help">«گرفتن zip» همهٔ داده‌ها و گرافیک‌ها را در یک فایل می‌دهد. محتوای آن را در گیت‌هاب در پوشهٔ اصلی مخزن آپلود کن (Add file ← Upload files، پوشهٔ data را بکش). ساخت خودکار بعد از آپلود شروع می‌شود. همین فایل برای پشتیبان‌گیری یا بردن کار به کامپیوتر دیگر هم به کار می‌آید.</p>
   <div class="bar"><button class="btn" id="b-zip">گرفتن zip</button><button class="btn g" id="b-open">باز کردن zip یا game.json</button><button class="btn r" id="b-reset">برگشت به داده‌های اصلی</button></div></div>`;
   $('gh-o').value = GH.owner; $('gh-r').value = GH.repo; $('gh-b').value = GH.branch; $('gh-t').value = GH.token;
-  const links = () => { $('gh-rel').href = `https://github.com/${GH.owner}/${GH.repo}/releases`; $('gh-act').href = `https://github.com/${GH.owner}/${GH.repo}/actions`; };
+  const links = () => { $('gh-act').href = `https://github.com/${GH.owner}/${GH.repo}/commits/${GH.branch}`; };
   links();
   m.querySelectorAll('#gh-o,#gh-r,#gh-b,#gh-t').forEach(i => i.onchange = () => { GH = { owner: $('gh-o').value.trim(), repo: $('gh-r').value.trim(), branch: $('gh-b').value.trim() || 'main', token: $('gh-t').value.trim() }; idbPut('kv', 'gh', GH); links(); });
   const runCheck = () => { $('chk').innerHTML = '<p class="mut">در حال بررسی… (چند ثانیه)</p>'; return new Promise(ok => setTimeout(() => { const E = check(); $('chk').innerHTML = E.length ? `<ul class="errs">${E.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<div class="oks">همه‌چیز درست است. ربات با ۲، ۳، ۴ و ۵ بازیکن بازی را تا آخر رفت.</div>'; ok(E); }, 30)); };
@@ -751,12 +778,12 @@ VIEWS.build = m => {
     if (!GH.token) return $('pub').textContent = 'اول توکن گیت‌هاب را بنویس.';
     const E = await runCheck(); if (E.length && !confirm('بررسی ' + fa(E.length) + ' مشکل پیدا کرد. باز هم ثبت شود؟')) return;
     $('b-pub').disabled = true;
-    try { const sha = await publish(t => $('pub').textContent = t); $('pub').innerHTML = sha ? `ثبت شد. ساخت شروع شد؛ حدود ۱۰ دقیقهٔ دیگر نسخهٔ ${esc(W.meta.version)} در <a href="https://github.com/${GH.owner}/${GH.repo}/releases" target="_blank">Releases</a> است.` : 'چیزی برای ثبت نبود؛ گیت‌هاب همین نسخه را دارد.'; }
+    try { const sha = await publish(t => $('pub').textContent = t); $('pub').innerHTML = sha ? `ثبت شد. لیارا سایت را دوباره می‌سازد؛ چند دقیقهٔ دیگر نسخهٔ ${esc(W.meta.version)} در <a href="https://gametable.liara.run/12nights/" target="_blank">سایت بازی</a> است.` : 'چیزی برای ثبت نبود؛ گیت‌هاب همین نسخه را دارد.'; }
     catch (e) { $('pub').textContent = (e.message || String(e)) + (/Failed to fetch/.test(e.message) ? ' (این صفحه اجازهٔ تماس با گیت‌هاب ندارد؛ فایل ویرایشگر را از مخزن دانلود کن و در مرورگر باز کن، یا از بخش ۳ zip بگیر)' : ''); }
     finally { $('b-pub').disabled = false; }
   };
   $('b-load').onclick = async () => { if (!GH.token) return $('pub').textContent = 'اول توکن گیت‌هاب را بنویس.'; if (!confirm('داده‌های این مرورگر با نسخهٔ گیت‌هاب جایگزین شود؟')) return;
-    try { W = await loadFromGitHub(t => $('pub').textContent = t); norm(); await saveNow(); $('pub').textContent = 'نسخهٔ ' + W.meta.version + ' از گیت‌هاب بار شد.'; $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version); } catch (e) { $('pub').textContent = e.message; } };
+    try { W = await loadFromGitHub(t => $('pub').textContent = t); BASE_ART = clone(W.art); norm(); await saveNow(); $('pub').textContent = 'نسخهٔ ' + W.meta.version + ' از گیت‌هاب بار شد.'; $('ver').textContent = 'نسخهٔ ' + fa(W.meta.version); } catch (e) { $('pub').textContent = e.message; } };
   $('b-zip').onclick = exportZip; $('b-open').onclick = () => $('f-open').click();
   $('b-reset').onclick = async () => { if (!confirm('همهٔ تغییرهای این مرورگر پاک شود و داده‌های اصلی برگردد؟ (فایل‌های گرافیک هم پاک می‌شوند)')) return; W = clone(DEFAULT); for (const p of Object.keys(FILES)) await delFile(p); await saveNow(); show(); };
 };
