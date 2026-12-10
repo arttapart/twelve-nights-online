@@ -24,6 +24,7 @@
     "postcss-custom-properties": "^13.3.12",
     "postcss-logical": "^8.1.0",
     "regenerator-runtime": "^0.14.1",
+    "sharp": "^0.35.6",
     "ttf2woff": "^3.0.0",
     "wawoff2": "^2.0.1",
     "ws": "^8.18.0"

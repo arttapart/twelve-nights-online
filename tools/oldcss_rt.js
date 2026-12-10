@@ -194,6 +194,26 @@
       });
     });
   }
+  // SVG elements with clip-path="circle(Rpx)" (CSS shapes on SVG are newer than Chromium 38): an SVG <clipPath>
+  // with the same circle around the element's centre, in the element's own coordinates
+  var NS = 'http://www.w3.org/2000/svg', cpN = 0;
+  function circlePass() {
+    each(qsa('svg [clip-path^="circle("]'), function (el) {
+      var m = /^circle\(\s*([\d.]+)px\s*\)$/.exec(el.getAttribute('clip-path')); if (!m) return;
+      var n = function (a) { return parseFloat(el.getAttribute(a)) || 0; };
+      var svg = el.ownerSVGElement; if (!svg) return;
+      var cx = n('x') + n('width') / 2, cy = n('y') + n('height') / 2, key = cx + ',' + cy + ',' + m[1];
+      var C = svg.__occp || (svg.__occp = {}), cp = C[key];
+      if (!cp || !svg.contains(cp)) {
+        var c = document.createElementNS(NS, 'circle'); cp = document.createElementNS(NS, 'clipPath');
+        cp.setAttribute('id', 'occp' + (++cpN)); cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+        c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', m[1]); cp.appendChild(c);
+        var defs = svg.querySelector('defs.occp'); if (!defs) { defs = document.createElementNS(NS, 'defs'); defs.setAttribute('class', 'occp'); svg.insertBefore(defs, svg.firstChild); }
+        defs.appendChild(cp); C[key] = cp;
+      }
+      el.setAttribute('clip-path', 'url(#' + cp.getAttribute('id') + ')');
+    });
+  }
   function tboxPass() {
     each(D.props['transform-box'] || [], function (r) {
       if (!mq(r.m) || !/fill-box|view-box/.test(r.v)) return;
@@ -477,7 +497,7 @@
     if (busy || !document.body) return; busy = true; RUN++; MQ = {}; pseudo = [];
     if (obs) obs.disconnect();
     try {
-      hasPass(); dynPass(); aspectPass(); layoutPass(); pctPass(); tboxPass();
+      hasPass(); dynPass(); aspectPass(); layoutPass(); pctPass(); tboxPass(); circlePass();
       // take back what no rule asks for any more
       touched = touched.filter(function (el) {
         if (!el.__ocS) return false;
