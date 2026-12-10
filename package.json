@@ -4,9 +4,9 @@
   "private": true,
   "description": "game-table: online board games (12 Nights first) on one Node app",
   "scripts": {
-    "build": "node tools/build_site.js",
+    "build": "node tools/build_site.js && node tools/fetch_avalon.js",
     "start": "node server/index.js",
-    "local": "node tools/build_site.js && node server/index.js"
+    "local": "node tools/build_site.js && node tools/fetch_avalon.js && node server/index.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,5 +1,6 @@
 // Avalon Quest online server on the game-table app (replaces the Supabase backend, Farshad 2026-12-10).
-// The game files stay on GitHub Pages (https://arttapart.github.io/avalon-quest/); this module is only the game server:
+// The game files live in the avalon-quest GitHub repo (also on GitHub Pages); tools/fetch_avalon.js copies them to /avalon/ here.
+// This module is the game server:
 //   POST /avalon/api      every player action (header x-uid = the phone's own random id); the engine runs here
 //   GET  /avalon/events   server-sent events: each phone receives only its own redacted view
 //   GET  /avalon/health   room / stream counts
@@ -47,7 +48,6 @@ const json = (res, o, st = 200) => { res.writeHead(st, { ...CORS, 'content-type'
 export function serve(req, res, u) {
   if (!(u === '/avalon' || u.startsWith('/avalon/'))) return false;
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); res.end(); return true; }
-  if (u === '/avalon/' || u === '/avalon') { res.writeHead(302, { Location: 'https://arttapart.github.io/avalon-quest/' }); res.end(); return true; }
   if (u === '/avalon/health') { json(res, { rooms: rooms.size, streams: [...streams.values()].reduce((a, s) => a + s.size, 0) }); return true; }
   if (u === '/avalon/events' && req.method === 'GET') {
     const uid = new URL(req.url, 'http://x').searchParams.get('uid');

@@ -1,0 +1,4 @@
+{
+  "ref": "c8bb841245505e240ebb55f1df0b9dce6a0158a8",
+  "note": "avalon-quest commit whose pages are served at /avalon/; bump it (with server/avalon core/engine copies) to publish an Avalon update — the push redeploys Liara"
+}
