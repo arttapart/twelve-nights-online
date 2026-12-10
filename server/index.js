@@ -1,6 +1,7 @@
 // game-table: one Node app on Liara that serves several online board games.
 //   /             list of games
 //   /12nights/    12 Nights online (static site built by tools/build_site.js into dist/site) + its relay at /12nights/relay
+//   /avalon/      Avalon Quest game server only (server/avalon/api.mjs); its pages stay on GitHub Pages
 // Later games get their own folder and relay path the same way.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
@@ -8,9 +9,13 @@ const { attach } = require('./relay.js');
 const ROOT = path.join(__dirname, '..');
 const GAMES = [{ id: '12nights', title: '۱۲ شب', dir: path.join(ROOT, 'dist', 'site') }];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8' };
-const home = () => `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>میز بازی</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14112e;color:#efe9d6;font-family:Tahoma,sans-serif}a{display:block;margin:12px;padding:18px 40px;border:1px solid #f3cf72;border-radius:14px;color:#ffe7a6;text-decoration:none;font-size:24px;text-align:center}</style></head><body><main>${GAMES.map(g => `<a href="/${g.id}/">${g.title}</a>`).join('')}</main></body></html>`;
+// Avalon Quest: game server only (engine runs here, each phone gets its own view); pages are on GitHub Pages
+let avalon = null; const avalonReady = import('./avalon/api.mjs').then(m => { avalon = m; });
+const LINKS = [{ href: 'https://arttapart.github.io/avalon-quest/', title: 'آوالون کوئست' }];
+const home = () => `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>میز بازی</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14112e;color:#efe9d6;font-family:Tahoma,sans-serif}a{display:block;margin:12px;padding:18px 40px;border:1px solid #f3cf72;border-radius:14px;color:#ffe7a6;text-decoration:none;font-size:24px;text-align:center}</style></head><body><main>${GAMES.map(g => `<a href="/${g.id}/">${g.title}</a>`).join('')}${LINKS.map(g => `<a href="${g.href}">${g.title}</a>`).join('')}</main></body></html>`;
 function serve(req, res) {
   let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (u === '/avalon' || u.startsWith('/avalon/')) { if (avalon) avalon.serve(req, res, u); else { res.writeHead(503, { 'Access-Control-Allow-Origin': '*', 'Retry-After': '1' }); res.end(); } return; }
   if (u === '/' || u === '') { res.writeHead(200, { 'Content-Type': MIME['.html'] }); return res.end(home()); }
   if (u === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(Object.fromEntries(relays.map(r => [r.id, r.stats()])))); }
   const g = GAMES.find(x => u === '/' + x.id || u.startsWith('/' + x.id + '/'));
@@ -58,4 +63,4 @@ const server = http.createServer(serve);
 const relays = GAMES.map(g => Object.assign({ id: g.id }, attach(server, '/' + g.id + '/relay')));
 function start(port) { return new Promise(r => server.listen(port, () => { console.log('game-table on port', port); r(server); })); }
 if (require.main === module) start(+process.env.PORT || 3000);
-module.exports = { start, server, __sockets: () => relays.flatMap(r => [...r.wss.clients]) };
+module.exports = { start, avalonReady, server, __sockets: () => relays.flatMap(r => [...r.wss.clients]) };
