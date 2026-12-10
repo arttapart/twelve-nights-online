@@ -10,7 +10,9 @@ module.exports = function buildLegacy(SITE) {
   const LINK = ['art', 'icon.png', 'manifest.webmanifest'];
   // fonts as woff (see tools/oldfonts.js); the CSS asks for .woff instead of .woff2
   require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'oldfonts.js'), path.join(SITE, 'fonts'), path.join(OLD, 'fonts')], { stdio: 'inherit' });
-  for (const n of LINK) if (fs.existsSync(path.join(SITE, n))) fs.symlinkSync(path.join('..', n), path.join(OLD, n));
+  // art scaled down for TVs (see tools/oldart.js)
+  if (fs.existsSync(path.join(SITE, 'art'))) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'oldart.js'), path.join(SITE, 'art'), path.join(OLD, 'art')], { stdio: 'inherit' });
+  for (const n of LINK) if (n !== 'art' && fs.existsSync(path.join(SITE, n))) fs.symlinkSync(path.join('..', n), path.join(OLD, n));
   const walk = (d, rel) => fs.readdirSync(d).flatMap(n => { const p = path.join(d, n), r = path.join(rel, n); if (n === 'old' || n === 'editor' || n === 'fonts' || n === 'audit.json' || LINK.includes(r)) return []; return fs.statSync(p).isDirectory() ? walk(p, r) : [r]; });
   const opts = { babelrc: false, configFile: false, compact: true, comments: false, sourceType: 'script', presets: [[require.resolve('@babel/preset-env'), { targets: { chrome: '38' }, modules: false }]] };
   // CSS in the order the pages load it (the runtime needs the cascade order), then the rest
